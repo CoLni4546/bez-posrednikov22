@@ -1,0 +1,372 @@
+"use client";
+import { useEffect, useState, Suspense, useRef } from "react";
+import Header from "@/components/Header";
+import Footer from "@/components/Footer";
+import { auth, db } from "@/lib/firebase";
+import { collection, getDocs, doc, getDoc, updateDoc, arrayUnion, arrayRemove, deleteDoc } from "firebase/firestore";
+import { Phone, Heart, List, ArrowDownUp, Check } from "lucide-react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+
+function HomeContent() {
+  const [listings, setListings] = useState<any[]>([]);
+  const [filteredListings, setFilteredListings] = useState<any[]>([]);
+  const [user, setUser] = useState<any>(null);
+  const [userFavorites, setUserFavorites] = useState<string[]>([]);
+  
+  const [sortBy, setSortBy] = useState("recommended");
+  const [isSortOpen, setIsSortOpen] = useState(false);
+  const [minPrice, setMinPrice] = useState("");
+  const [maxPrice, setMaxPrice] = useState("");
+  const [filterRooms, setFilterRooms] = useState<string[]>([]);
+  const [filterFurniture, setFilterFurniture] = useState(false);
+  const [filterDeposit, setFilterDeposit] = useState(false);
+  const [filterUtilities, setFilterUtilities] = useState(false);
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 5; 
+  
+  const sortRef = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const catParam = searchParams.get("cat") || "rent"; 
+  const typeParam = searchParams.get("type");
+
+  useEffect(() => {
+    setMinPrice("");
+    setMaxPrice("");
+    setFilterRooms([]);
+    setFilterFurniture(false);
+    setFilterDeposit(false);
+    setFilterUtilities(false);
+    setCurrentPage(1);
+  }, [catParam]);
+
+  useEffect(() => {
+    const unsubscribe = auth.onAuthStateChanged(async (u) => {
+      setUser(u);
+      if (u) {
+        const userDoc = await getDoc(doc(db, "users", u.uid));
+        if (userDoc.exists()) setUserFavorites(userDoc.data().favorites || []);
+      }
+    });
+    fetchListings();
+    return () => unsubscribe();
+  }, [catParam]);
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (sortRef.current && !sortRef.current.contains(event.target as Node)) setIsSortOpen(false);
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  useEffect(() => {
+    let result = [...listings];
+    if (sortBy === "cheap") result.sort((a, b) => a.price - b.price);
+    if (sortBy === "expensive") result.sort((a, b) => b.price - a.price);
+    if (minPrice) result = result.filter(l => l.price >= Number(minPrice));
+    if (maxPrice) result = result.filter(l => l.price <= Number(maxPrice));
+    if (filterRooms.length > 0) result = result.filter(l => filterRooms.includes(l.roomsType));
+    if (filterFurniture) result = result.filter(l => l.furniture === "С мебелью");
+    if (filterDeposit) result = result.filter(l => l.deposit === "Нужен");
+    if (filterUtilities) result = result.filter(l => l.utilities === "Включены");
+    if (typeParam) result = result.filter(l => l.roomsType === typeParam);
+    
+    setFilteredListings(result);
+    setCurrentPage(1); 
+  }, [listings, sortBy, minPrice, maxPrice, filterRooms, filterFurniture, filterDeposit, filterUtilities, typeParam]);
+
+  const fetchListings = async () => {
+    const querySnapshot = await getDocs(collection(db, "listings"));
+    const allListings = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as any[];
+    
+    const now = new Date().getTime();
+    const validListings: any[] = [];
+
+    for (const item of allListings) {
+      let isExpired = false;
+      if (item.expiresAt) {
+        const expiresTime = item.expiresAt.seconds ? item.expiresAt.seconds * 1000 : new Date(item.expiresAt).getTime();
+        if (now > expiresTime) {
+          isExpired = true;
+          await deleteDoc(doc(db, "listings", item.id)); 
+        }
+      }
+      if (!isExpired) validListings.push(item);
+    }
+    
+    let baseListings = validListings.filter((l: any) => l.status === "active" || l.status === "archived");
+    if (catParam === "daily") baseListings = baseListings.filter((l: any) => l.category === "посуточно");
+    else baseListings = baseListings.filter((l: any) => l.category === "аренда");
+    setListings(baseListings);
+  };
+
+  const toggleFavorite = async (e: React.MouseEvent, listingId: string) => {
+    e.preventDefault();
+    if (!user) return alert("Войдите, чтобы добавить в избранное!");
+    const userRef = doc(db, "users", user.uid);
+    const isFav = userFavorites.includes(listingId);
+    if (isFav) {
+      await updateDoc(userRef, { favorites: arrayRemove(listingId) });
+      setUserFavorites(userFavorites.filter(id => id !== listingId));
+    } else {
+      await updateDoc(userRef, { favorites: arrayUnion(listingId) });
+      setUserFavorites([...userFavorites, listingId]);
+    }
+  };
+
+  const handleShowContacts = async (e: React.MouseEvent, sellerPhone: string, category: string, status: string) => {
+    e.preventDefault();
+    
+    if (status === "archived") {
+      alert("Это объявление находится в архиве. Контакты недоступны.");
+      return;
+    }
+
+    if (!user) {
+      alert("Чтобы увидеть контакты, зарегистрируйтесь!");
+      router.push("/login");
+      return;
+    }
+
+    if (category === "аренда") {
+       alert("Просмотр контактов долгосрочной аренды платный (499 руб. на 3 недели). Сейчас вы перейдете на страницу оплаты.");
+       router.push("/early-access");
+       return;
+    }
+
+    const userRef = doc(db, "users", user.uid);
+    const userDoc = await getDoc(userRef);
+    if (!userDoc.exists()) return;
+    const userData = userDoc.data();
+    if (userData.isBlocked === true) return alert("Ваш аккаунт заблокирован!");
+    
+    const now = new Date().getTime();
+    const views = userData.contactViews || [];
+    const last10Min = views.filter((t: number) => now - t < 10 * 60 * 1000);
+    if (last10Min.length >= 10) {
+      await updateDoc(userRef, { isBlocked: true });
+      return alert("Вы открыли более 10 контактов за 10 минут. Аккаунт заблокирован!");
+    }
+
+    await updateDoc(userRef, { contactViews: arrayUnion(now) });
+    alert(`Телефон владельца: ${sellerPhone}`);
+  };
+
+  const handleRoomCheckbox = (room: string) => {
+    if (filterRooms.includes(room)) setFilterRooms(filterRooms.filter(r => r !== room));
+    else setFilterRooms([...filterRooms, room]);
+  };
+
+  const sortLabels: any = { recommended: "Рекомендуемые", cheap: "Дешевле", expensive: "Дороже" };
+
+  const indexOfLastItem = currentPage * itemsPerPage;
+  const indexOfFirstItem = indexOfLastItem - itemsPerPage;
+  const currentListings = filteredListings.slice(indexOfFirstItem, indexOfLastItem);
+  const totalPages = Math.ceil(filteredListings.length / itemsPerPage);
+
+  return (
+    <div style={{ minHeight: '100vh', background: '#f2f3f5', fontFamily: 'Roboto, sans-serif', display: 'flex', flexDirection: 'column' }}>
+      <Header />
+      
+      <style dangerouslySetInnerHTML={{__html: `
+        .main-layout { display: flex; gap: 20px; max-width: 1200px; margin: 0 auto; padding: 20px; flex: 1; width: 100%; }
+        .content-area { flex: 1; min-width: 0; }
+        .sidebar-area { width: 320px; flex-shrink: 0; }
+        .checkbox-label { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; color: #333; margin-bottom: 8px; }
+        .checkbox-label input { accent-color: #3883e9; width: 18px; height: 18px; }
+        
+        .description-text {
+          display: -webkit-box;
+          -webkit-line-clamp: 3;
+          -webkit-box-orient: vertical;
+          overflow: hidden;
+          position: relative;
+        }
+        .description-text.expanded {
+          display: block;
+          -webkit-line-clamp: unset;
+        }
+
+        .pagination { display: flex; justify-content: center; gap: 5px; margin-top: 30px; margin-bottom: 40px; }
+        .page-btn { padding: 8px 14px; border: 1px solid #e7e9ed; background: white; cursor: pointer; border-radius: 6px; color: #e67e22; font-weight: bold; }
+        .page-btn.active { background: #e67e22; color: white; border-color: #e67e22; }
+        .page-btn:hover:not(.active) { background: #fdf2e9; }
+
+        @media (max-width: 850px) {
+          .main-layout { flex-direction: column; padding: 15px; }
+          .sidebar-area { width: 100%; order: -1; }
+          .card-images img { width: 100px !important; height: 80px !important; }
+          .card-actions { flex-direction: column; }
+          .card-actions button { width: 100% !important; }
+        }
+      `}} />
+      
+      <main className="main-layout">
+        <div className="content-area">
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', gap: '10px' }}>
+            <h2 style={{ fontSize: '22px', color: '#202b38', margin: 0 }}>
+              {catParam === 'daily' ? "Аренда посуточно" : (typeParam ? `${typeParam.charAt(0).toUpperCase() + typeParam.slice(1)}` : "Аренда квартир")}
+            </h2>
+            <div ref={sortRef} style={{ position: 'relative', cursor: 'pointer', color: '#2874dc', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '5px' }}>
+              <div onClick={() => setIsSortOpen(!isSortOpen)} style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+                <ArrowDownUp size={16} /> Сортировка: {sortLabels[sortBy]}
+              </div>
+              {isSortOpen && (
+                <div style={{ position: 'absolute', top: '100%', right: 0, marginTop: '10px', background: 'white', borderRadius: '12px', boxShadow: '0 5px 20px rgba(0,0,0,0.15)', padding: '10px 0', zIndex: 50, minWidth: '200px' }}>
+                  {Object.keys(sortLabels).map((key) => (
+                    <div key={key} onClick={() => { setSortBy(key); setIsSortOpen(false); }} style={{ padding: '10px 20px', display: 'flex', alignItems: 'center', gap: '10px', fontSize: '15px', color: sortBy === key ? '#3883e9' : '#333', background: sortBy === key ? '#f0f7ff' : 'white' }}>
+                      {sortBy === key ? <Check size={18} /> : <div style={{ width: 18 }}></div>} {sortLabels[key]}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: '10px', marginBottom: '20px' }}>
+            <Link href="/?cat=rent" style={{ flex: 1, textAlign: 'center', padding: '10px', background: catParam !== 'daily' ? '#65bd0c' : 'white', color: catParam !== 'daily' ? 'white' : '#333', borderRadius: '8px', textDecoration: 'none', fontWeight: 500 }}>Аренда</Link>
+            <Link href="/?cat=daily" style={{ flex: 1, textAlign: 'center', padding: '10px', background: catParam === 'daily' ? '#65bd0c' : 'white', color: catParam === 'daily' ? 'white' : '#333', borderRadius: '8px', textDecoration: 'none', fontWeight: 500 }}>Посуточно</Link>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+            {filteredListings.length === 0 ? (
+              <div style={{ background: 'white', padding: '40px', textAlign: 'center', borderRadius: '12px' }}>Ничего не найдено</div>
+            ) : (
+              currentListings.map((item) => {
+                return (
+                  <ListingCard 
+                    key={item.id} 
+                    item={item} 
+                    userFavorites={userFavorites} 
+                    toggleFavorite={toggleFavorite} 
+                    handleShowContacts={handleShowContacts} 
+                  />
+                );
+              })
+            )}
+          </div>
+
+          {totalPages > 1 && (
+            <div className="pagination">
+              <button className="page-btn" onClick={() => setCurrentPage(1)} disabled={currentPage === 1}>«</button>
+              <button className="page-btn" onClick={() => setCurrentPage(currentPage - 1)} disabled={currentPage === 1}>‹</button>
+              
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
+                <button 
+                  key={page} 
+                  className={`page-btn ${currentPage === page ? 'active' : ''}`}
+                  onClick={() => setCurrentPage(page)}
+                >
+                  {page}
+                </button>
+              ))}
+
+              <button className="page-btn" onClick={() => setCurrentPage(currentPage + 1)} disabled={currentPage === totalPages}>›</button>
+              <button className="page-btn" onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages}>»</button>
+            </div>
+          )}
+        </div>
+
+        <div className="sidebar-area">
+          <div style={{ background: 'white', borderRadius: '12px', padding: '20px', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', position: 'sticky', top: '80px' }}>
+            <h2 style={{ margin: '0 0 20px 0', fontSize: '20px', color: '#202b38' }}>Поиск</h2>
+            <div style={{ marginBottom: '20px' }}>
+              <label style={{ display: 'block', fontSize: '14px', fontWeight: 500, color: '#202b38', marginBottom: '10px' }}>Цена за месяц (руб.)</label>
+              <div style={{ display: 'flex', gap: '10px' }}>
+                <input type="number" placeholder="от" value={minPrice} onChange={e => setMinPrice(e.target.value)} style={{ width: '50%', padding: '10px', border: '1px solid #e7e9ed', borderRadius: '8px' }} />
+                <input type="number" placeholder="до" value={maxPrice} onChange={e => setMaxPrice(e.target.value)} style={{ width: '50%', padding: '10px', border: '1px solid #e7e9ed', borderRadius: '8px' }} />
+              </div>
+            </div>
+            <div style={{ marginBottom: '20px' }}>
+              <label style={{ display: 'block', fontSize: '14px', fontWeight: 500, color: '#202b38', marginBottom: '10px' }}>Количество комнат</label>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px' }}>
+                {['студия', 'комната', '1-комнатная', '2-комнатная', '3-комнатная', '4-комнатная'].map(room => (
+                  <label key={room} className="checkbox-label">
+                    <input type="checkbox" checked={filterRooms.includes(room)} onChange={() => handleRoomCheckbox(room)} />
+                    {room.charAt(0).toUpperCase() + room.slice(1)}
+                  </label>
+                ))}
+              </div>
+            </div>
+            <div style={{ marginBottom: '20px' }}>
+              <label style={{ display: 'block', fontSize: '14px', fontWeight: 500, color: '#202b38', marginBottom: '10px' }}>Дополнительно</label>
+              <label className="checkbox-label"><input type="checkbox" checked={filterFurniture} onChange={(e) => setFilterFurniture(e.target.checked)} /> С мебелью</label>
+              <label className="checkbox-label"><input type="checkbox" checked={filterUtilities} onChange={(e) => setFilterUtilities(e.target.checked)} /> Включены ЖКХ</label>
+              <label className="checkbox-label"><input type="checkbox" checked={filterDeposit} onChange={(e) => setFilterDeposit(e.target.checked)} /> С залогом</label>
+            </div>
+            <Link href="/dashboard?tab=add" style={{ display: 'block', textAlign: 'center', background: '#ff9f43', color: 'white', padding: '14px', borderRadius: '8px', textDecoration: 'none', fontWeight: 500, marginBottom: '10px' }}>Подать объявление</Link>
+            <Link href="/early-access" style={{ display: 'block', textAlign: 'center', background: 'white', border: '1px solid #3883e9', color: '#3883e9', padding: '14px', borderRadius: '8px', textDecoration: 'none', fontWeight: 500 }}>Платные услуги</Link>
+          </div>
+        </div>
+      </main>
+      <Footer />
+    </div>
+  );
+}
+
+function ListingCard({ item, userFavorites, toggleFavorite, handleShowContacts }: any) {
+  const [isExpanded, setIsExpanded] = useState(false);
+
+  return (
+    <div style={{ background: 'white', borderRadius: '12px', padding: '15px', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', opacity: item.status === 'archived' ? 0.8 : 1 }}>
+      <Link href={`/listing/${item.id}`} style={{ textDecoration: 'none', color: 'inherit' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '10px', gap: '10px' }}>
+          <h3 style={{ margin: 0, fontSize: '18px', color: '#202b38', flex: '1 1 100%', wordBreak: 'break-word' }}>
+            {item.title}
+            {item.status === 'archived' && (
+              <span style={{ fontSize: '12px', background: '#e0e0e0', color: '#666', padding: '2px 8px', borderRadius: '4px', marginLeft: '10px', verticalAlign: 'middle' }}>В архиве</span>
+            )}
+          </h3>
+          <div style={{ background: '#ffdc61', padding: '4px 10px', borderRadius: '8px', fontWeight: 'bold' }}>{item.price} ₽</div>
+        </div>
+        <p style={{ color: '#788391', fontSize: '14px', margin: '0 0 15px 0' }}>{item.address} • {item.district} р-н • {item.area} м²</p>
+        
+        <div className="card-images" style={{ display: 'flex', gap: '10px', marginBottom: '15px', overflowX: 'auto', paddingBottom: '5px' }}>
+          {item.images?.map((img: string, idx: number) => (
+            <img key={idx} src={img} alt="" style={{ width: '150px', height: '100px', objectFit: 'cover', borderRadius: '8px', flexShrink: 0 }} />
+          ))}
+        </div>
+        
+        <div 
+          className={`description-text ${isExpanded ? 'expanded' : ''}`} 
+          style={{ color: '#4c5967', fontSize: '14px', lineHeight: 1.5, margin: 0, wordBreak: 'break-word' }}
+        >
+          {item.description}
+        </div>
+        <button 
+          onClick={(e) => { e.preventDefault(); setIsExpanded(!isExpanded); }}
+          style={{ 
+            background: 'none', border: 'none', padding: 0, marginTop: '8px',
+            color: '#9ca3af', fontSize: '13px', cursor: 'pointer',
+            display: 'flex', alignItems: 'center', gap: '4px', textDecoration: 'none'
+          }}
+        >
+          {isExpanded ? 'скрыть' : 'показать полностью'} 
+          <span style={{ fontSize: '10px', transform: isExpanded ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}>▼</span>
+        </button>
+      </Link>
+
+      <div style={{ display: 'flex', gap: '10px', marginTop: '15px', flexWrap: 'wrap' }}>
+         <div style={{ fontSize: '13px', color: '#555', background: '#f0f0f0', padding: '5px 10px', borderRadius: '6px' }}>{item.furniture}</div>
+         <div style={{ fontSize: '13px', color: '#555', background: '#f0f0f0', padding: '5px 10px', borderRadius: '6px' }}>Залог: {item.deposit}</div>
+         <div style={{ fontSize: '13px', color: '#555', background: '#f0f0f0', padding: '5px 10px', borderRadius: '6px' }}>ЖКХ: {item.utilities}</div>
+      </div>
+
+      <div className="card-actions" style={{ display: 'flex', gap: '10px', marginTop: '15px', borderTop: '1px solid #e7e9ed', paddingTop: '15px' }}>
+        <button onClick={(e) => handleShowContacts(e, item.contactPhone || "+7 (999) 123-45-67", item.category, item.status)} style={{ flex: 1, background: item.status === 'archived' ? '#a0aec0' : '#3883e9', color: 'white', border: 'none', padding: '12px', borderRadius: '8px', fontSize: '15px', fontWeight: 500, cursor: 'pointer', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px' }}>
+          <Phone size={18} /> Показать контакты
+        </button>
+        <button onClick={(e) => toggleFavorite(e, item.id)} style={{ minWidth: '50px', background: 'none', border: '1px solid #e7e9ed', borderRadius: '8px', cursor: 'pointer', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '10px' }}>
+          <Heart size={22} fill={userFavorites.includes(item.id) ? "#ee6d70" : "none"} color={userFavorites.includes(item.id) ? "#ee6d70" : "#6f7882"} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export default function Home() {
+  return <Suspense fallback={<div style={{ padding: '50px', textAlign: 'center' }}>Загрузка...</div>}><HomeContent /></Suspense>;
+}
