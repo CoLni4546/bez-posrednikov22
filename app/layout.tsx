@@ -3,7 +3,7 @@ import "./globals.css";
 import CookieBanner from "@/components/CookieBanner"; // <-- ДОБАВИЛИ ИМПОРТ
 
 export const metadata: Metadata = {
-  title: "Без посредников — аренда жилья в Барнауле",
+  title: "Без посредников22 — аренда жилья в Барнауле",
   description:
     "Объявления об аренде жилья в Барнауле напрямую от собственников. Поиск квартир, комнат и домов.",
 };

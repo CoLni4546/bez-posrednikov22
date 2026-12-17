@@ -65,7 +65,7 @@ const SECTION_TITLES: Record<Section, string> = {
   daily: "Посуточная аренда жилья в Барнауле",
   wanted: "Объявления «Сниму» в Барнауле",
   sale: "Продажа недвижимости в Барнауле",
-  about: "О сайте «Без посредников2»",
+  about: "О сайте «Без посредников22»",
 };
 
 const SECTION_DESCRIPTIONS: Record<Section, string> = {
@@ -514,7 +514,7 @@ export default function RentalsApp() {
               <div className="about-icon"><Info size={24} /></div>
               <h1>{SECTION_TITLES.about}</h1>
               <p>
-                «Без посредников2» — площадка для объявлений о недвижимости в Барнауле.
+                «Без посредников22» — площадка для объявлений о недвижимости в Барнауле.
                 Здесь пользователи смогут размещать предложения и находить подходящие варианты.
               </p>
               <p>
@@ -766,7 +766,7 @@ export default function RentalsApp() {
       </main>
 
       <footer className="site-footer">
-        <span>Без! посредников2</span>
+        <span>Без! посредников22</span>
         <span>Барнаул · Объявления публикуют пользователи</span>
       </footer>
     </div>

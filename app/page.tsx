@@ -356,7 +356,7 @@ function ListingCard({ item, userFavorites, toggleFavorite, handleShowContacts }
       </div>
 
       <div className="card-actions" style={{ display: 'flex', gap: '10px', marginTop: '15px', borderTop: '1px solid #e7e9ed', paddingTop: '15px' }}>
-        <button onClick={(e) => handleShowContacts(e, item.contactPhone || "+7 (999) 123-45-67", item.category, item.status)} style={{ flex: 1, background: item.status === 'archived' ? '#a0aec0' : '#3883e9', color: 'white', border: 'none', padding: '12px', borderRadius: '8px', fontSize: '15px', fontWeight: 500, cursor: 'pointer', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px' }}>
+        <button onClick={(e) => handleShowContacts(e, item.contactPhone || "+7 (960) 940-00-96", item.category, item.status)} style={{ flex: 1, background: item.status === 'archived' ? '#a0aec0' : '#3883e9', color: 'white', border: 'none', padding: '12px', borderRadius: '8px', fontSize: '15px', fontWeight: 500, cursor: 'pointer', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px' }}>
           <Phone size={18} /> Показать контакты
         </button>
         <button onClick={(e) => toggleFavorite(e, item.id)} style={{ minWidth: '50px', background: 'none', border: '1px solid #e7e9ed', borderRadius: '8px', cursor: 'pointer', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '10px' }}>

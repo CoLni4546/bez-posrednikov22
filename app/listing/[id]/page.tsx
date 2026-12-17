@@ -103,7 +103,7 @@ export default function ListingDetail({ params }: { params: Promise<{ id: string
     }
 
     await updateDoc(userRef, { contactViews: arrayUnion(now) });
-    alert(`Телефон владельца: ${listing.contactPhone || "+7 (999) 123-45-67"}`);
+    alert(`Телефон владельца: ${listing.contactPhone || "+7 (960) 940-00-96"}`);
   };
 
   if (loading) return <div style={{ padding: 50, textAlign: 'center' }}>Загрузка...</div>;

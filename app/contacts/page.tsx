@@ -27,7 +27,7 @@ export default function Contacts() {
               <div style={{ background: '#e8f5e9', padding: '15px', borderRadius: '50%' }}><Phone size={24} color="#2e7d32" /></div>
               <div>
                 <p style={{ margin: 0, fontSize: '14px', color: 'gray' }}>Телефон</p>
-                <a href="tel:+79991234567" style={{ fontSize: '18px', fontWeight: 'bold', color: '#202b38', textDecoration: 'none' }}>+7 (999) 123-45-67</a>
+                <a href="tel:+7 (960) 940-00-96" style={{ fontSize: '18px', fontWeight: 'bold', color: '#202b38', textDecoration: 'none' }}>+7 (960) 940-00-96</a>
               </div>
             </div>
           </div>

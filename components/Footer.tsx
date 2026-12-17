@@ -21,7 +21,7 @@ export default function Footer() {
       <div style={{ maxWidth: '1200px', margin: '0 auto', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '15px' }}>
         
         <div style={{ flex: '1 1 200px' }}>
-          <span style={{ color: 'white', fontWeight: 'bold', fontSize: '16px', marginRight: '10px' }}>БезПосредников</span>
+          <span style={{ color: 'white', fontWeight: 'bold', fontSize: '16px', marginRight: '10px' }}>БезПосредников22</span>
           <span>Сервис аренды жилья без комиссии.</span>
         </div>
 
@@ -37,7 +37,7 @@ export default function Footer() {
           <button onClick={handleCopyEmail} style={{ background: 'none', border: 'none', color: '#9ca3af', cursor: 'pointer', fontSize: '13px', padding: 0, textDecoration: 'underline' }}>
             {copied ? "Скопировано!" : "Скопировать почту"}
           </button>
-          <span>© {year || "2024"} БезПосредников</span>
+          <span>© {year || "2024"} БезПосредников22</span>
         </div>
       </div>
     </footer>
