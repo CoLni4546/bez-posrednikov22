@@ -1,10 +1,11 @@
 "use client";
+import ReviewsWidget from "@/components/ReviewsWidget";
 import { useEffect, useState, Suspense, useRef } from "react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { auth, db } from "@/lib/firebase";
 import { collection, getDocs, doc, getDoc, updateDoc, arrayUnion, arrayRemove, deleteDoc } from "firebase/firestore";
-import { Phone, Heart, List, ArrowDownUp, Check } from "lucide-react";
+import { Phone, Heart, List, ArrowDownUp, Check, Map as MapIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 
@@ -20,8 +21,11 @@ function HomeContent() {
   const [maxPrice, setMaxPrice] = useState("");
   const [filterRooms, setFilterRooms] = useState<string[]>([]);
   const [filterFurniture, setFilterFurniture] = useState(false);
+  const [filterNoFurniture, setFilterNoFurniture] = useState(false);
   const [filterDeposit, setFilterDeposit] = useState(false);
+  const [filterNoDeposit, setFilterNoDeposit] = useState(false);
   const [filterUtilities, setFilterUtilities] = useState(false);
+  const [filterNoUtilities, setFilterNoUtilities] = useState(false);
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 5; 
@@ -33,12 +37,10 @@ function HomeContent() {
   const typeParam = searchParams.get("type");
 
   useEffect(() => {
-    setMinPrice("");
-    setMaxPrice("");
-    setFilterRooms([]);
-    setFilterFurniture(false);
-    setFilterDeposit(false);
-    setFilterUtilities(false);
+    setMinPrice(""); setMaxPrice(""); setFilterRooms([]);
+    setFilterFurniture(false); setFilterNoFurniture(false);
+    setFilterDeposit(false); setFilterNoDeposit(false);
+    setFilterUtilities(false); setFilterNoUtilities(false);
     setCurrentPage(1);
   }, [catParam]);
 
@@ -70,18 +72,20 @@ function HomeContent() {
     if (maxPrice) result = result.filter(l => l.price <= Number(maxPrice));
     if (filterRooms.length > 0) result = result.filter(l => filterRooms.includes(l.roomsType));
     if (filterFurniture) result = result.filter(l => l.furniture === "С мебелью");
+    if (filterNoFurniture) result = result.filter(l => l.furniture === "Без мебели");
     if (filterDeposit) result = result.filter(l => l.deposit === "Нужен");
+    if (filterNoDeposit) result = result.filter(l => l.deposit === "Не требуется");
     if (filterUtilities) result = result.filter(l => l.utilities === "Включены");
+    if (filterNoUtilities) result = result.filter(l => l.utilities === "Не включены");
     if (typeParam) result = result.filter(l => l.roomsType === typeParam);
     
     setFilteredListings(result);
     setCurrentPage(1); 
-  }, [listings, sortBy, minPrice, maxPrice, filterRooms, filterFurniture, filterDeposit, filterUtilities, typeParam]);
+  }, [listings, sortBy, minPrice, maxPrice, filterRooms, filterFurniture, filterNoFurniture, filterDeposit, filterNoDeposit, filterUtilities, filterNoUtilities, typeParam]);
 
   const fetchListings = async () => {
     const querySnapshot = await getDocs(collection(db, "listings"));
     const allListings = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as any[];
-    
     const now = new Date().getTime();
     const validListings: any[] = [];
 
@@ -119,30 +123,18 @@ function HomeContent() {
 
   const handleShowContacts = async (e: React.MouseEvent, sellerPhone: string, category: string, status: string) => {
     e.preventDefault();
-    
-    if (status === "archived") {
-      alert("Это объявление находится в архиве. Контакты недоступны.");
-      return;
-    }
-
-    if (!user) {
-      alert("Чтобы увидеть контакты, зарегистрируйтесь!");
-      router.push("/login");
-      return;
-    }
-
+    if (status === "archived") return alert("Это объявление находится в архиве. Контакты недоступны.");
+    if (!user) { alert("Чтобы увидеть контакты, зарегистрируйтесь!"); router.push("/login"); return; }
     if (category === "аренда") {
        alert("Просмотр контактов долгосрочной аренды платный (499 руб. на 3 недели). Сейчас вы перейдете на страницу оплаты.");
        router.push("/early-access");
        return;
     }
-
     const userRef = doc(db, "users", user.uid);
     const userDoc = await getDoc(userRef);
     if (!userDoc.exists()) return;
     const userData = userDoc.data();
     if (userData.isBlocked === true) return alert("Ваш аккаунт заблокирован!");
-    
     const now = new Date().getTime();
     const views = userData.contactViews || [];
     const last10Min = views.filter((t: number) => now - t < 10 * 60 * 1000);
@@ -150,7 +142,6 @@ function HomeContent() {
       await updateDoc(userRef, { isBlocked: true });
       return alert("Вы открыли более 10 контактов за 10 минут. Аккаунт заблокирован!");
     }
-
     await updateDoc(userRef, { contactViews: arrayUnion(now) });
     alert(`Телефон владельца: ${sellerPhone}`);
   };
@@ -231,21 +222,52 @@ function HomeContent() {
             <Link href="/?cat=daily" style={{ flex: 1, textAlign: 'center', padding: '10px', background: catParam === 'daily' ? '#65bd0c' : 'white', color: catParam === 'daily' ? 'white' : '#333', borderRadius: '8px', textDecoration: 'none', fontWeight: 500 }}>Посуточно</Link>
           </div>
 
+          {/* ПЕРЕКЛЮЧАТЕЛЬ СПИСОК / КАРТА */}
+          <div style={{ display: 'flex', marginBottom: '20px', border: '1px solid #65bd0c', borderRadius: '8px', overflow: 'hidden', width: 'fit-content' }}>
+            <button 
+              onClick={() => {}}
+              style={{ 
+                padding: '8px 16px', 
+                background: '#65bd0c', 
+                color: 'white', 
+                border: 'none', 
+                cursor: 'default',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '5px'
+              }}
+            >
+              <List size={16} /> Список
+            </button>
+            <Link 
+              href="/map"
+              style={{ 
+                padding: '8px 16px', 
+                background: 'white', 
+                color: '#333', 
+                textDecoration: 'none',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '5px'
+              }}
+            >
+              <MapIcon size={16} /> Карта
+            </Link>
+          </div>
+
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
             {filteredListings.length === 0 ? (
               <div style={{ background: 'white', padding: '40px', textAlign: 'center', borderRadius: '12px' }}>Ничего не найдено</div>
             ) : (
-              currentListings.map((item) => {
-                return (
-                  <ListingCard 
-                    key={item.id} 
-                    item={item} 
-                    userFavorites={userFavorites} 
-                    toggleFavorite={toggleFavorite} 
-                    handleShowContacts={handleShowContacts} 
-                  />
-                );
-              })
+              currentListings.map((item) => (
+                <ListingCard 
+                  key={item.id} 
+                  item={item} 
+                  userFavorites={userFavorites} 
+                  toggleFavorite={toggleFavorite} 
+                  handleShowContacts={handleShowContacts} 
+                />
+              ))
             )}
           </div>
 
@@ -271,6 +293,7 @@ function HomeContent() {
         </div>
 
         <div className="sidebar-area">
+          <ReviewsWidget />
           <div style={{ background: 'white', borderRadius: '12px', padding: '20px', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', position: 'sticky', top: '80px' }}>
             <h2 style={{ margin: '0 0 20px 0', fontSize: '20px', color: '#202b38' }}>Поиск</h2>
             <div style={{ marginBottom: '20px' }}>
@@ -283,7 +306,7 @@ function HomeContent() {
             <div style={{ marginBottom: '20px' }}>
               <label style={{ display: 'block', fontSize: '14px', fontWeight: 500, color: '#202b38', marginBottom: '10px' }}>Количество комнат</label>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px' }}>
-                {['студия', 'комната', '1-комнатная', '2-комнатная', '3-комнатная', '4-комнатная'].map(room => (
+                {['студия', 'комната', '1-комнатная', '2-комнатная', '3-комнатная', '4-комнатная', 'подселение'].map(room => (
                   <label key={room} className="checkbox-label">
                     <input type="checkbox" checked={filterRooms.includes(room)} onChange={() => handleRoomCheckbox(room)} />
                     {room.charAt(0).toUpperCase() + room.slice(1)}
@@ -294,8 +317,11 @@ function HomeContent() {
             <div style={{ marginBottom: '20px' }}>
               <label style={{ display: 'block', fontSize: '14px', fontWeight: 500, color: '#202b38', marginBottom: '10px' }}>Дополнительно</label>
               <label className="checkbox-label"><input type="checkbox" checked={filterFurniture} onChange={(e) => setFilterFurniture(e.target.checked)} /> С мебелью</label>
+              <label className="checkbox-label"><input type="checkbox" checked={filterNoFurniture} onChange={(e) => setFilterNoFurniture(e.target.checked)} /> Без мебели</label>
               <label className="checkbox-label"><input type="checkbox" checked={filterUtilities} onChange={(e) => setFilterUtilities(e.target.checked)} /> Включены ЖКХ</label>
+              <label className="checkbox-label"><input type="checkbox" checked={filterNoUtilities} onChange={(e) => setFilterNoUtilities(e.target.checked)} /> Без ЖКХ</label>
               <label className="checkbox-label"><input type="checkbox" checked={filterDeposit} onChange={(e) => setFilterDeposit(e.target.checked)} /> С залогом</label>
+              <label className="checkbox-label"><input type="checkbox" checked={filterNoDeposit} onChange={(e) => setFilterNoDeposit(e.target.checked)} /> Без залога</label>
             </div>
             <Link href="/dashboard?tab=add" style={{ display: 'block', textAlign: 'center', background: '#ff9f43', color: 'white', padding: '14px', borderRadius: '8px', textDecoration: 'none', fontWeight: 500, marginBottom: '10px' }}>Подать объявление</Link>
             <Link href="/early-access" style={{ display: 'block', textAlign: 'center', background: 'white', border: '1px solid #3883e9', color: '#3883e9', padding: '14px', borderRadius: '8px', textDecoration: 'none', fontWeight: 500 }}>Платные услуги</Link>

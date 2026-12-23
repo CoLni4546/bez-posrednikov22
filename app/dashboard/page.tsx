@@ -90,6 +90,20 @@ function DashboardContent() {
     return () => unsubscribe();
   }, [router]);
 
+  // Геокодирование адреса через Nominatim
+  const getCoords = async (address: string) => {
+    try {
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(address + ", Барнаул")}`);
+      const data = await res.json();
+      if (data && data.length > 0) {
+        return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
+      }
+    } catch (e) {
+      console.error("Ошибка геокодирования", e);
+    }
+    return { lat: 53.348, lng: 83.779 }; // Центр Барнаула по умолчанию
+  };
+
   const handlePublish = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
@@ -119,6 +133,8 @@ function DashboardContent() {
         imageUrls = ["https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=500&q=80"];
       }
 
+      const coords = await getCoords(address);
+
       const autoTitle = `${roomsType} • ${area} м² • ${district} район`;
       const expiresAt = new Date();
       expiresAt.setDate(expiresAt.getDate() + 30); 
@@ -130,7 +146,8 @@ function DashboardContent() {
         utilities, utilitiesAmount: utilitiesAmount ? Number(utilitiesAmount) : 0,
         furniture,
         whoRents, price: Number(price), title: autoTitle, address, description: desc,
-        images: imageUrls, imageUrl: imageUrls[0], status: "pending", createdAt: new Date(), expiresAt: expiresAt
+        images: imageUrls, imageUrl: imageUrls[0], status: "pending", createdAt: new Date(), expiresAt: expiresAt,
+        lat: coords.lat, lng: coords.lng
       });
 
       alert("Объявление отправлено на модерацию!");
@@ -186,15 +203,14 @@ function DashboardContent() {
 
   if (loading) return <div style={{ padding: 50, textAlign: 'center' }}>Загрузка...</div>;
 
-  // СТИЛИ ДЛЯ ПОЛЕЙ ВВОДА (С РАМКОЙ)
   const inputStyle = { 
     width: '100%', 
     padding: '12px', 
-    border: '1px solid #d1d5db', // Более четкая серая рамка
+    border: '1px solid #d1d5db', 
     borderRadius: '8px', 
     outline: 'none', 
     fontSize: '15px', 
-    background: '#ffffff', // Белый фон (чтобы не сливалось)
+    background: '#ffffff', 
     boxSizing: 'border-box' as const,
     color: '#333'
   };
@@ -343,6 +359,7 @@ function DashboardContent() {
                 <option value="3-комнатная">3-комнатная</option>
                 <option value="4-комнатная">4-комнатная</option>
                 <option value="дом">Дом</option>
+                <option value="подселение">Подселение</option>
               </select>
               <select value={district} onChange={e => setDistrict(e.target.value)} style={inputStyle}>
                 <option value="Центральный">Центральный</option>
