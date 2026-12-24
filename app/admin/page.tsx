@@ -7,7 +7,7 @@ import Link from "next/link";
 import { ExternalLink, User as UserIcon, Edit, X, Search, CheckCircle, XCircle, RotateCcw, Download, Archive, Phone, List, BarChart3 } from "lucide-react";
 import { useRouter } from "next/navigation";
 
-const ADMIN_UID = process.env.NEXT_PUBLIC_ADMIN_UID || "PBOxnLpl4nZ36hSYqiyXwoiHc333";
+const ADMIN_UID = process.env.NEXT_PUBLIC_ADMIN_UID || "WCm4l34PRagusHvOxwM6zr55rXm2";
 
 export default function Admin() {
   const [users, setUsers] = useState<any[]>([]);
@@ -27,11 +27,13 @@ export default function Admin() {
 
   useEffect(() => {
     const unsubscribe = auth.onAuthStateChanged((u) => {
-      if (!u || u.uid !== ADMIN_UID) {
-        router.push("/");
-      } else {
-        fetchData();
-      }
+      if (!u) {
+  router.push("/login");
+} else if (u.uid !== ADMIN_UID) {
+  router.push("/");
+} else {
+  fetchData();
+}
     });
     return () => unsubscribe();
   }, [router]);

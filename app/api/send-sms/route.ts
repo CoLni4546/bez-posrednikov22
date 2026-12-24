@@ -3,30 +3,51 @@ import { NextResponse } from 'next/server';
 export async function POST(req: Request) {
   try {
     const { phone } = await req.json();
-
-    // Генерируем случайный 4-значный код
-    const code = Math.floor(1000 + Math.random() * 9000).toString();
-    const isTestMode = process.env.NEXT_PUBLIC_SMS_MODE === 'test';
-
-    if (isTestMode) {
-      // В тестовом режиме просто возвращаем код на сайт
-      console.log(`[ТЕСТ] Код для ${phone}: ${code}`);
-      return NextResponse.json({ success: true, code: code, message: "Тестовый режим" });
+    const cleanPhone = String(phone || '').replace(/[^0-9]/g, '');
+    if (cleanPhone.length < 10) {
+      return NextResponse.json({ success: false, error: 'Некорректный номер' }, { status: 400 });
     }
 
-    // Боевой режим (для будущего)
     const apiKey = process.env.SMS_RU_API_KEY;
-    const url = `https://sms.ru/sms/send?api_id=${apiKey}&to=${phone}&msg=${encodeURIComponent(`Код для входа: ${code}`)}&json=1`;
+    if (!apiKey) {
+      return NextResponse.json({ success: false, error: 'SMS_RU_API_KEY не задан' }, { status: 500 });
+    }
+
+    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || undefined;
+
+    const params = new URLSearchParams({
+      api_id: apiKey,
+      phone: cleanPhone,
+      json: '1',
+    });
+    if (ip) params.append('ip', ip);
+
+    const url = `https://sms.ru/callcheck/add?${params.toString()}`;
+    console.log('[SMS.RU callcheck/add] phone:', cleanPhone, 'ip:', ip || '—');
 
     const response = await fetch(url);
     const data = await response.json();
+    console.log('[SMS.RU callcheck/add] response:', JSON.stringify(data));
 
-    if (data.status === "OK") {
-      return NextResponse.json({ success: true, code: code });
+    if (data.status === 'OK') {
+      return NextResponse.json({
+        success: true,
+        checkId: data.check_id,
+        callPhone: data.call_phone,
+        callPhonePretty: data.call_phone_pretty,
+        callPhoneHtml: data.call_phone_html,
+        callPhone2: data.call_phone2 || null,
+        callPhone2Pretty: data.call_phone2_pretty || null,
+        callPhone2Html: data.call_phone2_html || null,
+      });
     } else {
-      return NextResponse.json({ success: false, error: data.status_text }, { status: 400 });
+      return NextResponse.json(
+        { success: false, error: data.status_text || 'Ошибка создания проверки звонком' },
+        { status: 400 }
+      );
     }
   } catch (error) {
-    return NextResponse.json({ success: false, error: "Ошибка сервера" }, { status: 500 });
+    console.error('send-sms error:', error);
+    return NextResponse.json({ success: false, error: 'Ошибка сервера' }, { status: 500 });
   }
 }
