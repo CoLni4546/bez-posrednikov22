@@ -1,11 +1,12 @@
 "use client";
-import ReviewsWidget from "@/components/ReviewsWidget";
 import { useEffect, useState, Suspense, useRef } from "react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import ReviewsWidget from "@/components/ReviewsWidget";
+import SocialBlock from "@/components/SocialBlock";
 import { auth, db } from "@/lib/firebase";
 import { collection, getDocs, doc, getDoc, updateDoc, arrayUnion, arrayRemove, deleteDoc } from "firebase/firestore";
-import { Phone, Heart, List, ArrowDownUp, Check, Map as MapIcon } from "lucide-react";
+import { Phone, Heart, List, ArrowDownUp, Check, Map as MapIcon, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 
@@ -27,6 +28,8 @@ function HomeContent() {
   const [filterUtilities, setFilterUtilities] = useState(false);
   const [filterNoUtilities, setFilterNoUtilities] = useState(false);
 
+  const [isFiltersOpen, setIsFiltersOpen] = useState(false);
+
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 5; 
   
@@ -36,13 +39,24 @@ function HomeContent() {
   const catParam = searchParams.get("cat") || "rent"; 
   const typeParam = searchParams.get("type");
 
+  // Сброс фильтров при смене категории
   useEffect(() => {
-    setMinPrice(""); setMaxPrice(""); setFilterRooms([]);
+    setMinPrice(""); setMaxPrice("");
     setFilterFurniture(false); setFilterNoFurniture(false);
     setFilterDeposit(false); setFilterNoDeposit(false);
     setFilterUtilities(false); setFilterNoUtilities(false);
     setCurrentPage(1);
   }, [catParam]);
+
+  // СИНХРОНИЗАЦИЯ: если в URL есть type — ставим соответствующую галочку
+  useEffect(() => {
+    if (typeParam) {
+      setFilterRooms([typeParam]);
+    } else {
+      setFilterRooms([]);
+    }
+    setCurrentPage(1);
+  }, [typeParam]);
 
   useEffect(() => {
     const unsubscribe = auth.onAuthStateChanged(async (u) => {
@@ -77,11 +91,10 @@ function HomeContent() {
     if (filterNoDeposit) result = result.filter(l => l.deposit === "Не требуется");
     if (filterUtilities) result = result.filter(l => l.utilities === "Включены");
     if (filterNoUtilities) result = result.filter(l => l.utilities === "Не включены");
-    if (typeParam) result = result.filter(l => l.roomsType === typeParam);
     
     setFilteredListings(result);
     setCurrentPage(1); 
-  }, [listings, sortBy, minPrice, maxPrice, filterRooms, filterFurniture, filterNoFurniture, filterDeposit, filterNoDeposit, filterUtilities, filterNoUtilities, typeParam]);
+  }, [listings, sortBy, minPrice, maxPrice, filterRooms, filterFurniture, filterNoFurniture, filterDeposit, filterNoDeposit, filterUtilities, filterNoUtilities]);
 
   const fetchListings = async () => {
     const querySnapshot = await getDocs(collection(db, "listings"));
@@ -102,8 +115,19 @@ function HomeContent() {
     }
     
     let baseListings = validListings.filter((l: any) => l.status === "active" || l.status === "archived");
-    if (catParam === "daily") baseListings = baseListings.filter((l: any) => l.category === "посуточно");
-    else baseListings = baseListings.filter((l: any) => l.category === "аренда");
+
+    const normalize = (v: any) => String(v ?? "").trim().toLowerCase();
+    if (catParam === "daily") {
+      baseListings = baseListings.filter((l: any) => {
+        const c = normalize(l.category);
+        return c === "посуточно" || c === "daily" || c === "посуточная";
+      });
+    } else {
+      baseListings = baseListings.filter((l: any) => {
+        const c = normalize(l.category);
+        return c === "аренда" || c === "rent" || c === "долгосрочная" || c === "";
+      });
+    }
     setListings(baseListings);
   };
 
@@ -169,22 +193,15 @@ function HomeContent() {
         .checkbox-label { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; color: #333; margin-bottom: 8px; }
         .checkbox-label input { accent-color: #3883e9; width: 18px; height: 18px; }
         
-        .description-text {
-          display: -webkit-box;
-          -webkit-line-clamp: 3;
-          -webkit-box-orient: vertical;
-          overflow: hidden;
-          position: relative;
-        }
-        .description-text.expanded {
-          display: block;
-          -webkit-line-clamp: unset;
-        }
+        .description-text { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; position: relative; }
+        .description-text.expanded { display: block; -webkit-line-clamp: unset; }
 
         .pagination { display: flex; justify-content: center; gap: 5px; margin-top: 30px; margin-bottom: 40px; }
         .page-btn { padding: 8px 14px; border: 1px solid #e7e9ed; background: white; cursor: pointer; border-radius: 6px; color: #e67e22; font-weight: bold; }
         .page-btn.active { background: #e67e22; color: white; border-color: #e67e22; }
         .page-btn:hover:not(.active) { background: #fdf2e9; }
+
+        .filters-toggle-btn { display: none; }
 
         @media (max-width: 850px) {
           .main-layout { flex-direction: column; padding: 15px; }
@@ -192,6 +209,28 @@ function HomeContent() {
           .card-images img { width: 100px !important; height: 80px !important; }
           .card-actions { flex-direction: column; }
           .card-actions button { width: 100% !important; }
+          .desktop-only-widgets { display: none !important; }
+
+          .filters-toggle-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            height: 44px;
+            background: white;
+            border: 1px solid #e7e9ed;
+            border-radius: 8px;
+            color: #202b38;
+            font-size: 15px;
+            font-weight: 500;
+            cursor: pointer;
+            margin-bottom: 10px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+          }
+
+          .filters-panel { display: none; }
+          .filters-panel.open { display: block; }
         }
       `}} />
       
@@ -199,7 +238,9 @@ function HomeContent() {
         <div className="content-area">
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', gap: '10px' }}>
             <h2 style={{ fontSize: '22px', color: '#202b38', margin: 0 }}>
-              {catParam === 'daily' ? "Аренда посуточно" : (typeParam ? `${typeParam.charAt(0).toUpperCase() + typeParam.slice(1)}` : "Аренда квартир")}
+              {catParam === 'daily'
+                ? "Аренда посуточно"
+                : (typeParam ? `${typeParam.charAt(0).toUpperCase() + typeParam.slice(1)}` : "Аренда квартир")}
             </h2>
             <div ref={sortRef} style={{ position: 'relative', cursor: 'pointer', color: '#2874dc', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '5px' }}>
               <div onClick={() => setIsSortOpen(!isSortOpen)} style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
@@ -222,40 +263,16 @@ function HomeContent() {
             <Link href="/?cat=daily" style={{ flex: 1, textAlign: 'center', padding: '10px', background: catParam === 'daily' ? '#65bd0c' : 'white', color: catParam === 'daily' ? 'white' : '#333', borderRadius: '8px', textDecoration: 'none', fontWeight: 500 }}>Посуточно</Link>
           </div>
 
-          {/* ПЕРЕКЛЮЧАТЕЛЬ СПИСОК / КАРТА */}
           <div style={{ display: 'flex', marginBottom: '20px', border: '1px solid #65bd0c', borderRadius: '8px', overflow: 'hidden', width: 'fit-content' }}>
-            <button 
-              onClick={() => {}}
-              style={{ 
-                padding: '8px 16px', 
-                background: '#65bd0c', 
-                color: 'white', 
-                border: 'none', 
-                cursor: 'default',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '5px'
-              }}
-            >
+            <button onClick={() => {}} style={{ padding: '8px 16px', background: '#65bd0c', color: 'white', border: 'none', display: 'flex', alignItems: 'center', gap: '5px' }}>
               <List size={16} /> Список
             </button>
-            <Link 
-              href="/map"
-              style={{ 
-                padding: '8px 16px', 
-                background: 'white', 
-                color: '#333', 
-                textDecoration: 'none',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '5px'
-              }}
-            >
+            <Link href="/map" style={{ padding: '8px 16px', background: 'white', color: '#333', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '5px' }}>
               <MapIcon size={16} /> Карта
             </Link>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          <div key={catParam} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
             {filteredListings.length === 0 ? (
               <div style={{ background: 'white', padding: '40px', textAlign: 'center', borderRadius: '12px' }}>Ничего не найдено</div>
             ) : (
@@ -275,17 +292,9 @@ function HomeContent() {
             <div className="pagination">
               <button className="page-btn" onClick={() => setCurrentPage(1)} disabled={currentPage === 1}>«</button>
               <button className="page-btn" onClick={() => setCurrentPage(currentPage - 1)} disabled={currentPage === 1}>‹</button>
-              
               {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
-                <button 
-                  key={page} 
-                  className={`page-btn ${currentPage === page ? 'active' : ''}`}
-                  onClick={() => setCurrentPage(page)}
-                >
-                  {page}
-                </button>
+                <button key={page} className={`page-btn ${currentPage === page ? 'active' : ''}`} onClick={() => setCurrentPage(page)}>{page}</button>
               ))}
-
               <button className="page-btn" onClick={() => setCurrentPage(currentPage + 1)} disabled={currentPage === totalPages}>›</button>
               <button className="page-btn" onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages}>»</button>
             </div>
@@ -293,8 +302,19 @@ function HomeContent() {
         </div>
 
         <div className="sidebar-area">
-          <ReviewsWidget />
-          <div style={{ background: 'white', borderRadius: '12px', padding: '20px', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', position: 'sticky', top: '80px' }}>
+          <div className="desktop-only-widgets">
+            <ReviewsWidget />
+          </div>
+
+          <button 
+            className="filters-toggle-btn" 
+            onClick={() => setIsFiltersOpen(!isFiltersOpen)}
+          >
+            <SlidersHorizontal size={18} />
+            {isFiltersOpen ? "Скрыть фильтры" : "Фильтры"}
+          </button>
+
+          <div className={`filters-panel ${isFiltersOpen ? 'open' : ''}`} style={{ background: 'white', borderRadius: '12px', padding: '20px', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', marginBottom: '15px' }}>
             <h2 style={{ margin: '0 0 20px 0', fontSize: '20px', color: '#202b38' }}>Поиск</h2>
             <div style={{ marginBottom: '20px' }}>
               <label style={{ display: 'block', fontSize: '14px', fontWeight: 500, color: '#202b38', marginBottom: '10px' }}>Цена за месяц (руб.)</label>
@@ -306,7 +326,7 @@ function HomeContent() {
             <div style={{ marginBottom: '20px' }}>
               <label style={{ display: 'block', fontSize: '14px', fontWeight: 500, color: '#202b38', marginBottom: '10px' }}>Количество комнат</label>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px' }}>
-                {['студия', 'комната', '1-комнатная', '2-комнатная', '3-комнатная', '4-комнатная', 'подселение'].map(room => (
+                {['студия', 'комната', '1-комнатная', '2-комнатная', '3-комнатная', '4-комнатная', 'подселение', 'Дома'].map(room => (
                   <label key={room} className="checkbox-label">
                     <input type="checkbox" checked={filterRooms.includes(room)} onChange={() => handleRoomCheckbox(room)} />
                     {room.charAt(0).toUpperCase() + room.slice(1)}
@@ -325,6 +345,10 @@ function HomeContent() {
             </div>
             <Link href="/dashboard?tab=add" style={{ display: 'block', textAlign: 'center', background: '#ff9f43', color: 'white', padding: '14px', borderRadius: '8px', textDecoration: 'none', fontWeight: 500, marginBottom: '10px' }}>Подать объявление</Link>
             <Link href="/early-access" style={{ display: 'block', textAlign: 'center', background: 'white', border: '1px solid #3883e9', color: '#3883e9', padding: '14px', borderRadius: '8px', textDecoration: 'none', fontWeight: 500 }}>Платные услуги</Link>
+          </div>
+
+          <div className="desktop-only-widgets">
+            <SocialBlock />
           </div>
         </div>
       </main>
@@ -356,20 +380,10 @@ function ListingCard({ item, userFavorites, toggleFavorite, handleShowContacts }
           ))}
         </div>
         
-        <div 
-          className={`description-text ${isExpanded ? 'expanded' : ''}`} 
-          style={{ color: '#4c5967', fontSize: '14px', lineHeight: 1.5, margin: 0, wordBreak: 'break-word' }}
-        >
+        <div className={`description-text ${isExpanded ? 'expanded' : ''}`} style={{ color: '#4c5967', fontSize: '14px', lineHeight: 1.5, margin: 0, wordBreak: 'break-word' }}>
           {item.description}
         </div>
-        <button 
-          onClick={(e) => { e.preventDefault(); setIsExpanded(!isExpanded); }}
-          style={{ 
-            background: 'none', border: 'none', padding: 0, marginTop: '8px',
-            color: '#9ca3af', fontSize: '13px', cursor: 'pointer',
-            display: 'flex', alignItems: 'center', gap: '4px', textDecoration: 'none'
-          }}
-        >
+        <button onClick={(e) => { e.preventDefault(); setIsExpanded(!isExpanded); }} style={{ background: 'none', border: 'none', padding: 0, marginTop: '8px', color: '#9ca3af', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}>
           {isExpanded ? 'скрыть' : 'показать полностью'} 
           <span style={{ fontSize: '10px', transform: isExpanded ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}>▼</span>
         </button>

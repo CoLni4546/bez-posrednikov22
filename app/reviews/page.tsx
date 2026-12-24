@@ -2,8 +2,19 @@
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { MessageSquare } from "lucide-react";
+import Script from "next/script";
 
 export default function Reviews() {
+  const initVKWidget = () => {
+    // @ts-ignore
+    if (window.VK && window.VK.Widgets && window.VK.Widgets.Comments) {
+      // @ts-ignore
+      window.VK.init({ apiId: 54964639, onlyWidgets: true });
+      // @ts-ignore
+      window.VK.Widgets.Comments("vk_comments", { limit: 10, attach: "*" });
+    }
+  };
+
   return (
     <div style={{ minHeight: '100vh', background: '#f2f3f5', fontFamily: 'Roboto, sans-serif', display: 'flex', flexDirection: 'column' }}>
       <Header />
@@ -40,17 +51,14 @@ export default function Reviews() {
         <div style={{ background: 'white', padding: '20px', borderRadius: '16px', boxShadow: '0 4px 20px rgba(0,0,0,0.05)' }}>
           <h2 style={{ fontSize: '18px', marginBottom: '20px', color: '#202b38' }}>Отзывы пользователей</h2>
 
-          {/* ВИДЖЕТ ВКОНТАКТЕ */}
-          <div dangerouslySetInnerHTML={{ __html: `
-            <script type="text/javascript" src="https://vk.ru/js/api/openapi.js?168"></script>
-            <script type="text/javascript">
-              VK.init({ apiId: 54964639, onlyWidgets: true });
-            </script>
-            <div id="vk_comments"></div>
-            <script type="text/javascript">
-              VK.Widgets.Comments("vk_comments", {limit: 10, attach: "*"});
-            </script>
-          ` }} />
+          <div id="vk_comments"></div>
+
+          <Script
+            id="vk-openapi"
+            src="https://vk.ru/js/api/openapi.js?168"
+            strategy="afterInteractive"
+            onLoad={initVKWidget}
+          />
         </div>
 
       </main>

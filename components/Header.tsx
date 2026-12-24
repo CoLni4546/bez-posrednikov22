@@ -49,7 +49,6 @@ export default function Header() {
         .dropdown-link { color: white; text-decoration: none; font-size: 15px; display: block; transition: opacity 0.2s; }
         .dropdown-link:hover { opacity: 0.7; }
 
-        /* МОБИЛЬНОЕ БОКОВОЕ МЕНЮ (DRAWER) */
         @media (max-width: 900px) {
           .desktop-nav { display: none; }
           .mobile-menu-btn { display: flex; }
@@ -63,7 +62,7 @@ export default function Header() {
             display: flex;
           }
           .mobile-drawer {
-            width: 75%; /* не на весь экран, а слева */
+            width: 75%;
             max-width: 320px;
             height: 100%;
             background-color: #2874dc;
@@ -113,15 +112,11 @@ export default function Header() {
             text-align: left;
           }
           .mobile-link:hover { opacity: 0.8; }
-          .no-divider {
-            /* убираем разделители */
-          }
         }
       `}} />
 
       <div style={{ maxWidth: '1240px', margin: '0 auto', padding: '0 15px', display: 'flex', alignItems: 'center', height: '60px', gap: '15px', justifyContent: 'space-between' }}>
         
-        {/* Бургер слева */}
         <button 
           className="mobile-menu-btn" 
           onClick={() => setIsMobileMenuOpen(true)} 
@@ -131,28 +126,46 @@ export default function Header() {
         </button>
 
         <Link href="/" className="brand-logo">
-          <span className="brand-text">Без<span style={{ color: '#ff8b35' }}>Посредников</span></span>
+          <span className="brand-text">Без<span style={{ color: '#ff8b35' }}>!!!</span>Посредников22</span>
         </Link>
         
         <nav className="desktop-nav">
+          {/* Аренда — выпадашка */}
           <div className="nav-dropdown">
             <div className="nav-dropdown-trigger">Аренда</div>
             <div className="dropdown-menu-custom">
               <div className="dropdown-grid">
-                <Link href="/?type=комната" className="dropdown-link">Комнаты</Link>
-                <Link href="/?type=студия" className="dropdown-link">Студии</Link>
-                <Link href="/?type=1-комнатная" className="dropdown-link">1-комнатные</Link>
-                <Link href="/?type=2-комнатная" className="dropdown-link">2-комнатные</Link>
-                <Link href="/?type=3-комнатная" className="dropdown-link">3-комнатные</Link>
-                <Link href="/?type=4-комнатная" className="dropdown-link">4-комнатные</Link>
-                <Link href="/?type=дом" className="dropdown-link">Дома</Link>
+                <Link href="/?cat=rent&type=комната" className="dropdown-link">Комнаты</Link>
+                <Link href="/?cat=rent&type=студия" className="dropdown-link">Студии</Link>
+                <Link href="/?cat=rent&type=1-комнатная" className="dropdown-link">1-комнатные</Link>
+                <Link href="/?cat=rent&type=2-комнатная" className="dropdown-link">2-комнатные</Link>
+                <Link href="/?cat=rent&type=3-комнатная" className="dropdown-link">3-комнатные</Link>
+                <Link href="/?cat=rent&type=4-комнатная" className="dropdown-link">4-комнатные</Link>
+                <Link href="/?cat=rent&type=дом" className="dropdown-link">Дома</Link>
                 <Link href="/?cat=rent" className="dropdown-link">Все квартиры</Link>
-                <Link href="/?type=подселение" className="dropdown-link">Подселение</Link>
+                <Link href="/?cat=rent&type=подселение" className="dropdown-link">Подселение</Link>
               </div>
             </div>
           </div>
 
-          <Link href="/?cat=daily" className="nav-dropdown-trigger">Посуточно</Link>
+          {/* Посуточно — теперь тоже выпадашка */}
+          <div className="nav-dropdown">
+            <div className="nav-dropdown-trigger">Посуточно</div>
+            <div className="dropdown-menu-custom">
+              <div className="dropdown-grid">
+                <Link href="/?cat=daily&type=комната" className="dropdown-link">Комнаты</Link>
+                <Link href="/?cat=daily&type=студия" className="dropdown-link">Студии</Link>
+                <Link href="/?cat=daily&type=1-комнатная" className="dropdown-link">1-комнатные</Link>
+                <Link href="/?cat=daily&type=2-комнатная" className="dropdown-link">2-комнатные</Link>
+                <Link href="/?cat=daily&type=3-комнатная" className="dropdown-link">3-комнатные</Link>
+                <Link href="/?cat=daily&type=4-комнатная" className="dropdown-link">4-комнатные</Link>
+                <Link href="/?cat=daily&type=дом" className="dropdown-link">Дома</Link>
+                <Link href="/?cat=daily" className="dropdown-link">Все посуточно</Link>
+                <Link href="/?cat=daily&type=подселение" className="dropdown-link">Подселение</Link>
+              </div>
+            </div>
+          </div>
+
           <Link href="/dashboard?tab=add" className="nav-dropdown-trigger">Сниму</Link>
           <Link href="/dashboard?tab=add" className="nav-dropdown-trigger">Подать</Link>
           
@@ -185,7 +198,6 @@ export default function Header() {
         </div>
       </div>
 
-      {/* ВЫЕЗЖАЮЩЕЕ МЕНЮ СЛЕВА */}
       {isMobileMenuOpen && (
         <div className="mobile-overlay" onClick={() => setIsMobileMenuOpen(false)}>
           <div className="mobile-drawer" onClick={e => e.stopPropagation()}>
@@ -193,7 +205,6 @@ export default function Header() {
               <X size={24} />
             </button>
 
-            {/* Аренда */}
             <div className="mobile-section-title" onClick={() => toggleSection('rent')}>
               <span>Аренда</span>
               {openSection === 'rent' ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
@@ -201,15 +212,14 @@ export default function Header() {
             {openSection === 'rent' && (
               <div className="mobile-submenu">
                 <Link href="/?cat=rent" onClick={() => setIsMobileMenuOpen(false)}>Долгосрочная аренда</Link>
-                <Link href="/?type=студия" onClick={() => setIsMobileMenuOpen(false)}>Студии</Link>
-                <Link href="/?type=1-комнатная" onClick={() => setIsMobileMenuOpen(false)}>1-комнатные</Link>
-                <Link href="/?type=2-комнатная" onClick={() => setIsMobileMenuOpen(false)}>2-комнатные</Link>
-                <Link href="/?type=3-комнатная" onClick={() => setIsMobileMenuOpen(false)}>3-комнатные</Link>
-                <Link href="/?type=дом" onClick={() => setIsMobileMenuOpen(false)}>Дома</Link>
+                <Link href="/?cat=rent&type=студия" onClick={() => setIsMobileMenuOpen(false)}>Студии</Link>
+                <Link href="/?cat=rent&type=1-комнатная" onClick={() => setIsMobileMenuOpen(false)}>1-комнатные</Link>
+                <Link href="/?cat=rent&type=2-комнатная" onClick={() => setIsMobileMenuOpen(false)}>2-комнатные</Link>
+                <Link href="/?cat=rent&type=3-комнатная" onClick={() => setIsMobileMenuOpen(false)}>3-комнатные</Link>
+                <Link href="/?cat=rent&type=дом" onClick={() => setIsMobileMenuOpen(false)}>Дома</Link>
               </div>
             )}
 
-            {/* Посуточно */}
             <div className="mobile-section-title" onClick={() => toggleSection('daily')}>
               <span>Посуточно</span>
               {openSection === 'daily' ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
@@ -217,13 +227,17 @@ export default function Header() {
             {openSection === 'daily' && (
               <div className="mobile-submenu">
                 <Link href="/?cat=daily" onClick={() => setIsMobileMenuOpen(false)}>Посуточная аренда</Link>
+                <Link href="/?cat=daily&type=студия" onClick={() => setIsMobileMenuOpen(false)}>Студии</Link>
+                <Link href="/?cat=daily&type=1-комнатная" onClick={() => setIsMobileMenuOpen(false)}>1-комнатные</Link>
+                <Link href="/?cat=daily&type=2-комнатная" onClick={() => setIsMobileMenuOpen(false)}>2-комнатные</Link>
+                <Link href="/?cat=daily&type=3-комнатная" onClick={() => setIsMobileMenuOpen(false)}>3-комнатные</Link>
+                <Link href="/?cat=daily&type=дом" onClick={() => setIsMobileMenuOpen(false)}>Дома</Link>
               </div>
             )}
 
             <Link href="/dashboard?tab=add" onClick={() => setIsMobileMenuOpen(false)} className="mobile-link">Сниму</Link>
             <Link href="/dashboard?tab=add" onClick={() => setIsMobileMenuOpen(false)} className="mobile-link">Подать</Link>
 
-            {/* О сайте */}
             <div className="mobile-section-title" onClick={() => toggleSection('about')}>
               <span>О сайте</span>
               {openSection === 'about' ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
@@ -238,6 +252,10 @@ export default function Header() {
                 <Link href="/contracts" onClick={() => setIsMobileMenuOpen(false)}>Образцы договоров</Link>
               </div>
             )}
+
+            <Link href="/social" onClick={() => setIsMobileMenuOpen(false)} className="mobile-link" style={{ fontWeight: 'bold' }}>
+              Соцсети
+            </Link>
 
             {user ? (
               <>

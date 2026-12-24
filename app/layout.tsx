@@ -18,7 +18,7 @@ export default function RootLayout({
     <html lang="ru">
       <body>
         {children}
-        <CookieBanner /> {/* <-- ДОБАВИЛИ БАННЕР СЮДА */}
+        <CookieBanner />
       </body>
     </html>
   );

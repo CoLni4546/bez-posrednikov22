@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 export default function ListingDetail({ params }: { params: Promise<{ id: string }> }) {
-  const resolvedParams = use(params); 
+  const resolvedParams = use(params);
   const [listing, setListing] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [activeImage, setActiveImage] = useState(0);
@@ -20,18 +20,17 @@ export default function ListingDetail({ params }: { params: Promise<{ id: string
     const fetchData = async () => {
       const docRef = doc(db, "listings", resolvedParams.id);
       const docSnap = await getDoc(docRef);
-      
+
       if (docSnap.exists()) {
         const data = docSnap.data();
-        // Проверяем, не истекло ли объявление
         if (data.expiresAt) {
-           const expiresTime = data.expiresAt.seconds ? data.expiresAt.seconds * 1000 : new Date(data.expiresAt).getTime();
-           if (new Date().getTime() > expiresTime) {
-              await deleteDoc(docRef);
-              setListing(null);
-              setLoading(false);
-              return;
-           }
+          const expiresTime = data.expiresAt.seconds ? data.expiresAt.seconds * 1000 : new Date(data.expiresAt).getTime();
+          if (new Date().getTime() > expiresTime) {
+            await deleteDoc(docRef);
+            setListing(null);
+            setLoading(false);
+            return;
+          }
         }
         setListing({ id: docSnap.id, ...data });
       } else {
@@ -44,8 +43,22 @@ export default function ListingDetail({ params }: { params: Promise<{ id: string
         if (u) {
           const userDoc = await getDoc(doc(db, "users", u.uid));
           if (userDoc.exists()) {
-             const favs = userDoc.data().favorites || [];
-             if (favs.includes(resolvedParams.id)) setIsFav(true);
+            const favs = userDoc.data().favorites || [];
+            if (favs.includes(resolvedParams.id)) setIsFav(true);
+
+            // ИСТОРИЯ ПРОСМОТРОВ
+            const history = userDoc.data().viewHistory || [];
+            const newEntry = {
+              listingId: resolvedParams.id,
+              title: docSnap.exists() ? docSnap.data().title : "",
+              price: docSnap.exists() ? docSnap.data().price : 0,
+              address: docSnap.exists() ? docSnap.data().address : "",
+              image: docSnap.exists() ? (docSnap.data().images?.[0] || docSnap.data().imageUrl) : "",
+              viewedAt: new Date().getTime()
+            };
+            const filtered = history.filter((h: any) => h.listingId !== resolvedParams.id);
+            const updated = [newEntry, ...filtered].slice(0, 50);
+            await updateDoc(doc(db, "users", u.uid), { viewHistory: updated });
           }
         }
       });
@@ -68,22 +81,19 @@ export default function ListingDetail({ params }: { params: Promise<{ id: string
 
   const handleShowContacts = async (e: React.MouseEvent) => {
     e.preventDefault();
-
     if (listing.status === "archived") {
       alert("Это объявление находится в архиве. Контакты недоступны.");
       return;
     }
-    
     if (!user) {
       alert("Чтобы увидеть контакты, зарегистрируйтесь!");
       router.push("/login");
       return;
     }
-
     if (listing.category === "аренда") {
-       alert("Для просмотра контактов долгосрочной аренды необходимо оплатить услугу 'Ранний доступ'.");
-       router.push("/early-access");
-       return;
+      alert("Для просмотра контактов долгосрочной аренды необходимо оплатить услугу 'Ранний доступ'.");
+      router.push("/early-access");
+      return;
     }
 
     const userRef = doc(db, "users", user.uid);
@@ -96,10 +106,16 @@ export default function ListingDetail({ params }: { params: Promise<{ id: string
     const now = new Date().getTime();
     const views = userData.contactViews || [];
     const last10Min = views.filter((t: number) => now - t < 10 * 60 * 1000);
-    
     if (last10Min.length >= 10) {
       await updateDoc(userRef, { isBlocked: true });
       return alert("Вы открыли более 10 контактов за 10 минут. Аккаунт заблокирован!");
+    }
+
+    // Лимит 25 за 21 день
+    const last21Days = views.filter((t: number) => now - t < 21 * 24 * 60 * 60 * 1000);
+    if (last21Days.length >= 25) {
+      await updateDoc(userRef, { isBlocked: true });
+      return alert("Вы открыли более 25 контактов за 21 день. Аккаунт заблокирован!");
     }
 
     await updateDoc(userRef, { contactViews: arrayUnion(now) });
@@ -128,14 +144,14 @@ export default function ListingDetail({ params }: { params: Promise<{ id: string
             <h1 style={{ margin: 0, fontSize: '22px', color: '#202b38', flex: '1 1 100%', wordBreak: 'break-word' }}>
               {listing.title}
               {listing.status === 'archived' && (
-                 <span style={{ fontSize: '14px', background: '#e0e0e0', color: '#666', padding: '4px 10px', borderRadius: '6px', marginLeft: '10px', verticalAlign: 'middle', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                    <Archive size={14} /> В архиве
-                 </span>
+                <span style={{ fontSize: '14px', background: '#e0e0e0', color: '#666', padding: '4px 10px', borderRadius: '6px', marginLeft: '10px', verticalAlign: 'middle', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                  <Archive size={14} /> В архиве
+                </span>
               )}
             </h1>
             <div style={{ fontSize: '20px', fontWeight: 'bold', background: '#ffdc61', padding: '5px 15px', borderRadius: '8px' }}>{listing.price} ₽</div>
           </div>
-          
+
           <p style={{ color: '#788391', fontSize: '14px', marginBottom: '20px' }}>
             {listing.address} • {listing.district} р-н • {listing.area} м² {listing.floor ? `• ${listing.floor} этаж` : ''}
           </p>
@@ -163,7 +179,7 @@ export default function ListingDetail({ params }: { params: Promise<{ id: string
 
           <h2 style={{ fontSize: '18px', marginBottom: '10px' }}>Описание</h2>
           <p style={{ color: '#4c5967', lineHeight: 1.5, marginBottom: '20px', whiteSpace: 'pre-line', wordBreak: 'break-word' }}>{listing.description}</p>
-          
+
           <h2 style={{ fontSize: '18px', marginBottom: '10px' }}>Контактное лицо</h2>
           <p style={{ color: '#4c5967', marginBottom: '20px', fontSize: '15px' }}>{listing.contactName || "Собственник"}</p>
 
