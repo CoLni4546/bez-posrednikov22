@@ -8,13 +8,29 @@ import { Bell, User, Menu, X, ChevronDown, ChevronUp } from "lucide-react";
 export default function Header() {
   const [user, setUser] = useState<any>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [openSection, setOpenSection] = useState<string | null>(null);
   const router = useRouter();
+
+  // По умолчанию всё открыто
+  const [openMain, setOpenMain] = useState<Record<string, boolean>>({
+    listings: true,
+    cabinet: true,
+    about: true,
+  });
+  const [openRent, setOpenRent] = useState<Record<string, boolean>>({
+    long: true,
+    daily: true,
+  });
 
   useEffect(() => {
     const unsub = auth.onAuthStateChanged((u) => setUser(u));
     return () => unsub();
   }, []);
+
+  useEffect(() => {
+    if (isMobileMenuOpen) document.body.style.overflow = "hidden";
+    else document.body.style.overflow = "";
+    return () => { document.body.style.overflow = ""; };
+  }, [isMobileMenuOpen]);
 
   const handleLogout = async () => {
     await auth.signOut();
@@ -22,115 +38,126 @@ export default function Header() {
     router.push("/");
   };
 
-  const toggleSection = (section: string) => {
-    setOpenSection(openSection === section ? null : section);
-  };
+  const toggleMain = (key: string) =>
+    setOpenMain(prev => ({ ...prev, [key]: !prev[key] }));
+
+  const toggleRent = (key: string) =>
+    setOpenRent(prev => ({ ...prev, [key]: !prev[key] }));
 
   return (
     <header style={{ backgroundColor: '#3883e9', position: 'sticky', top: 0, zIndex: 50, boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }}>
       <style dangerouslySetInnerHTML={{__html: `
         .desktop-nav { display: flex; align-items: center; height: 100%; margin-left: 20px; gap: 5px; }
         .mobile-menu-btn { display: none; }
-        .brand-logo { display: flex; align-items: center; color: white; text-decoration: none; white-space: nowrap; }
-        .brand-text { font-size: 26px; font-weight: 700; letter-spacing: -1px; }
+        .brand-logo { display: flex; align-items: center; color: white; text-decoration: none; white-space: nowrap; min-width: 0; }
+        .brand-text { font-size: 34px; font-weight: 700; letter-spacing: -1px; }
+        .header-inner { max-width: 1240px; margin: 0 auto; padding: 0 15px; display: flex; align-items: center; height: 60px; gap: 15px; justify-content: space-between; }
 
         .nav-dropdown { position: relative; height: 100%; display: flex; align-items: center; }
         .nav-dropdown-trigger { padding: 0 15px; color: white; text-decoration: none; font-weight: 500; font-size: 15px; height: 100%; display: flex; align-items: center; cursor: pointer; }
         .nav-dropdown:hover .nav-dropdown-trigger { background-color: #2874dc; }
-        
+
         .dropdown-menu-custom {
           position: absolute; top: 100%; left: 0; background-color: #2874dc;
           min-width: 340px; border-radius: 0 0 12px 12px; padding: 20px;
           display: none; box-shadow: 0 15px 30px rgba(0,0,0,0.2); z-index: 999;
         }
         .nav-dropdown:hover .dropdown-menu-custom { display: block; }
-        
+
         .dropdown-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 20px; }
         .dropdown-link { color: white; text-decoration: none; font-size: 15px; display: block; transition: opacity 0.2s; }
         .dropdown-link:hover { opacity: 0.7; }
 
+        .mobile-cabinet-btn { display: none; }
+
         @media (max-width: 900px) {
           .desktop-nav { display: none; }
-          .mobile-menu-btn { display: flex; }
-          .brand-text { font-size: 20px; }
+          .mobile-menu-btn { display: flex; flex-shrink: 0; }
+          .brand-text { font-size: 22px; letter-spacing: -0.5px; }
+          .header-inner { height: 54px; padding: 0 10px; gap: 8px; }
+
+          .mobile-cabinet-btn {
+            display: inline-flex; align-items: center; gap: 4px;
+            background: white; color: #3883e9;
+            padding: 5px 10px; border-radius: 20px;
+            font-size: 12px; font-weight: 600; text-decoration: none;
+            white-space: nowrap; flex-shrink: 0; max-width: 96px;
+            overflow: hidden; text-overflow: ellipsis;
+          }
+          .mobile-cabinet-btn.login {
+            background: transparent; color: white;
+            border: 1px solid rgba(255,255,255,0.6);
+          }
 
           .mobile-overlay {
-            position: fixed;
-            top: 0; left: 0; right: 0; bottom: 0;
-            background: rgba(0,0,0,0.5);
-            z-index: 1000;
-            display: flex;
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.5); z-index: 1000; display: flex;
           }
           .mobile-drawer {
-            width: 75%;
-            max-width: 320px;
-            height: 100%;
-            background-color: #2874dc;
-            color: white;
-            padding: 20px 15px;
-            overflow-y: auto;
-            display: flex;
-            flex-direction: column;
+            width: 86%; max-width: 360px; height: 100%;
+            background-color: #3883e9; color: white;
+            padding: 14px 16px 30px; overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            display: flex; flex-direction: column;
             box-shadow: 2px 0 10px rgba(0,0,0,0.3);
           }
           .drawer-close {
             background: none; border: none; color: white; cursor: pointer;
-            align-self: flex-end;
-            margin-bottom: 10px;
+            align-self: flex-end; margin-bottom: 8px;
+          }
+          .mobile-top-login {
+            display: block; text-align: center;
+            background: white; color: #3883e9;
+            padding: 10px; border-radius: 8px; font-weight: 700;
+            text-decoration: none; margin-bottom: 14px;
           }
           .mobile-section-title {
-            font-size: 16px;
-            font-weight: 600;
-            padding: 10px 0;
-            display: flex;
-            justify-content: flex-start;
-            align-items: center;
-            gap: 6px;
-            cursor: pointer;
-            text-align: left;
-            width: 100%;
+            font-size: 17px; font-weight: 600;
+            padding: 8px 0; display: flex; align-items: center;
+            justify-content: space-between; width: 100%;
+            cursor: pointer; background: none; border: none; color: white;
           }
           .mobile-submenu {
-            padding-left: 10px;
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            margin-bottom: 5px;
+            padding-left: 12px; display: flex; flex-direction: column; gap: 2px;
+            margin-bottom: 8px;
           }
-          .mobile-submenu a {
-            color: #e0e7ff;
-            text-decoration: none;
-            font-size: 15px;
-            padding: 4px 0;
+          .mobile-submenu a, .mobile-submenu button {
+            color: #e0e7ff; text-decoration: none; font-size: 15px;
+            padding: 5px 0; display: block; text-align: left;
+            background: none; border: none; cursor: pointer;
+          }
+          .mobile-sublabel {
+            display: flex; align-items: center; justify-content: space-between;
+            color: #cfe0ff; font-size: 14px; font-weight: 600;
+            margin-top: 6px; margin-bottom: 2px; cursor: pointer;
+            background: none; border: none; padding: 4px 0; width: 100%;
+          }
+          .mobile-subsub {
+            padding-left: 12px; display: flex; flex-direction: column; gap: 2px;
           }
           .mobile-link {
-            color: white;
-            text-decoration: none;
-            font-size: 16px;
-            padding: 10px 0;
-            display: block;
-            text-align: left;
+            color: white; text-decoration: none; font-size: 16px;
+            padding: 8px 0; display: block; text-align: left;
+            background: none; border: none; width: 100%; cursor: pointer;
           }
-          .mobile-link:hover { opacity: 0.8; }
+          .mobile-plus { color: #ffd966; font-weight: 600; }
         }
       `}} />
 
-      <div style={{ maxWidth: '1240px', margin: '0 auto', padding: '0 15px', display: 'flex', alignItems: 'center', height: '60px', gap: '15px', justifyContent: 'space-between' }}>
-        
-        <button 
-          className="mobile-menu-btn" 
-          onClick={() => setIsMobileMenuOpen(true)} 
-          style={{ background: 'none', border: 'none', color: 'white', cursor: 'pointer' }}
-        >
-          <Menu size={28} />
+      <div className="header-inner">
+        <button className="mobile-menu-btn" onClick={() => setIsMobileMenuOpen(true)} style={{ background: 'none', border: 'none', color: 'white', cursor: 'pointer' }}>
+          <Menu size={26} />
         </button>
 
         <Link href="/" className="brand-logo">
-          <span className="brand-text">Без<span style={{ color: '#ff8b35' }}>!!!</span>Посредников22</span>
+          <span className="brand-text">
+            Без<span style={{ color: "#ffffff" }}></span>
+            <span style={{ color: "#ff8b35" }}>!!!</span>
+            <span style={{ color: "#ffffff" }}>Посредников22</span>
+          </span>
         </Link>
-        
+
         <nav className="desktop-nav">
-          {/* Аренда — выпадашка */}
           <div className="nav-dropdown">
             <div className="nav-dropdown-trigger">Аренда</div>
             <div className="dropdown-menu-custom">
@@ -148,7 +175,6 @@ export default function Header() {
             </div>
           </div>
 
-          {/* Посуточно — теперь тоже выпадашка */}
           <div className="nav-dropdown">
             <div className="nav-dropdown-trigger">Посуточно</div>
             <div className="dropdown-menu-custom">
@@ -168,7 +194,7 @@ export default function Header() {
 
           <Link href="/dashboard?tab=add" className="nav-dropdown-trigger">Сниму</Link>
           <Link href="/dashboard?tab=add" className="nav-dropdown-trigger">Подать</Link>
-          
+
           <div className="nav-dropdown">
             <div className="nav-dropdown-trigger">О сайте</div>
             <div className="dropdown-menu-custom" style={{ right: 0, left: 'auto', minWidth: '280px' }}>
@@ -184,16 +210,22 @@ export default function Header() {
           </div>
         </nav>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexShrink: 0 }}>
           <button className="desktop-nav" style={{ background: 'none', border: 'none', color: 'white', cursor: 'pointer' }}><Bell size={20} /></button>
-          
+
           {user ? (
-            <div className="desktop-nav" style={{ alignItems: 'center', gap: '12px' }}>
-              <Link href="/dashboard" style={{ color: '#3883e9', backgroundColor: 'white', padding: '6px 14px', borderRadius: '20px', fontSize: '14px', fontWeight: 600, textDecoration: 'none' }}>Кабинет</Link>
-              <button onClick={handleLogout} style={{ background: 'none', border: 'none', color: 'white', cursor: 'pointer', fontSize: '14px' }}>Выйти</button>
-            </div>
+            <>
+              <div className="desktop-nav" style={{ alignItems: 'center', gap: '12px' }}>
+                <Link href="/dashboard" style={{ color: '#3883e9', backgroundColor: 'white', padding: '6px 14px', borderRadius: '20px', fontSize: '14px', fontWeight: 600, textDecoration: 'none' }}>Кабинет</Link>
+                <button onClick={handleLogout} style={{ background: 'none', border: 'none', color: 'white', cursor: 'pointer', fontSize: '14px' }}>Выйти</button>
+              </div>
+              <Link href="/dashboard" className="mobile-cabinet-btn"><User size={13} /> Кабинет</Link>
+            </>
           ) : (
-            <Link href="/login" className="desktop-nav" style={{ color: '#3883e9', backgroundColor: 'white', padding: '6px 14px', borderRadius: '20px', fontSize: '14px', fontWeight: 600, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '5px' }}><User size={16} /> Вход</Link>
+            <>
+              <Link href="/login" className="desktop-nav" style={{ color: '#3883e9', backgroundColor: 'white', padding: '6px 14px', borderRadius: '20px', fontSize: '14px', fontWeight: 600, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '5px' }}><User size={16} /> Вход</Link>
+              <Link href="/login" className="mobile-cabinet-btn login"><User size={13} /> Вход</Link>
+            </>
           )}
         </div>
       </div>
@@ -205,44 +237,79 @@ export default function Header() {
               <X size={24} />
             </button>
 
-            <div className="mobile-section-title" onClick={() => toggleSection('rent')}>
-              <span>Аренда</span>
-              {openSection === 'rent' ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-            </div>
-            {openSection === 'rent' && (
+            {!user && (
+              <Link href="/login" onClick={() => setIsMobileMenuOpen(false)} className="mobile-top-login">
+                Вход и регистрация
+              </Link>
+            )}
+
+            {/* ОБЪЯВЛЕНИЯ */}
+            <button className="mobile-section-title" onClick={() => toggleMain('listings')}>
+              <span>Объявления</span>
+              {openMain.listings ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+            </button>
+            {openMain.listings && (
               <div className="mobile-submenu">
-                <Link href="/?cat=rent" onClick={() => setIsMobileMenuOpen(false)}>Долгосрочная аренда</Link>
-                <Link href="/?cat=rent&type=студия" onClick={() => setIsMobileMenuOpen(false)}>Студии</Link>
-                <Link href="/?cat=rent&type=1-комнатная" onClick={() => setIsMobileMenuOpen(false)}>1-комнатные</Link>
-                <Link href="/?cat=rent&type=2-комнатная" onClick={() => setIsMobileMenuOpen(false)}>2-комнатные</Link>
-                <Link href="/?cat=rent&type=3-комнатная" onClick={() => setIsMobileMenuOpen(false)}>3-комнатные</Link>
-                <Link href="/?cat=rent&type=дом" onClick={() => setIsMobileMenuOpen(false)}>Дома</Link>
+                <button className="mobile-sublabel" onClick={() => toggleRent('long')}>
+                  <span>Долгосрочная аренда</span>
+                  {openRent.long ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                </button>
+                {openRent.long && (
+                  <div className="mobile-subsub">
+                    <Link href="/?cat=rent" onClick={() => setIsMobileMenuOpen(false)}>Все квартиры</Link>
+                    <Link href="/?cat=rent&type=студия" onClick={() => setIsMobileMenuOpen(false)}>Студии</Link>
+                    <Link href="/?cat=rent&type=1-комнатная" onClick={() => setIsMobileMenuOpen(false)}>1-комнатные</Link>
+                    <Link href="/?cat=rent&type=2-комнатная" onClick={() => setIsMobileMenuOpen(false)}>2-комнатные</Link>
+                    <Link href="/?cat=rent&type=3-комнатная" onClick={() => setIsMobileMenuOpen(false)}>3-комнатные</Link>
+                    <Link href="/?cat=rent&type=дом" onClick={() => setIsMobileMenuOpen(false)}>Дома</Link>
+                  </div>
+                )}
+
+                <button className="mobile-sublabel" onClick={() => toggleRent('daily')}>
+                  <span>Посуточная аренда</span>
+                  {openRent.daily ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                </button>
+                {openRent.daily && (
+                  <div className="mobile-subsub">
+                    <Link href="/?cat=daily" onClick={() => setIsMobileMenuOpen(false)}>Все посуточно</Link>
+                    <Link href="/?cat=daily&type=студия" onClick={() => setIsMobileMenuOpen(false)}>Студии</Link>
+                    <Link href="/?cat=daily&type=1-комнатная" onClick={() => setIsMobileMenuOpen(false)}>1-комнатные</Link>
+                    <Link href="/?cat=daily&type=2-комнатная" onClick={() => setIsMobileMenuOpen(false)}>2-комнатные</Link>
+                  </div>
+                )}
+
+                <Link href="/dashboard?tab=add" onClick={() => setIsMobileMenuOpen(false)}>Сниму</Link>
+                <Link href="/dashboard?tab=add" onClick={() => setIsMobileMenuOpen(false)}>Подать</Link>
               </div>
             )}
 
-            <div className="mobile-section-title" onClick={() => toggleSection('daily')}>
-              <span>Посуточно</span>
-              {openSection === 'daily' ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-            </div>
-            {openSection === 'daily' && (
+            {/* ЛИЧНЫЙ КАБИНЕТ */}
+            <button className="mobile-section-title" onClick={() => toggleMain('cabinet')}>
+              <span>Личный кабинет</span>
+              {openMain.cabinet ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+            </button>
+            {openMain.cabinet && (
               <div className="mobile-submenu">
-                <Link href="/?cat=daily" onClick={() => setIsMobileMenuOpen(false)}>Посуточная аренда</Link>
-                <Link href="/?cat=daily&type=студия" onClick={() => setIsMobileMenuOpen(false)}>Студии</Link>
-                <Link href="/?cat=daily&type=1-комнатная" onClick={() => setIsMobileMenuOpen(false)}>1-комнатные</Link>
-                <Link href="/?cat=daily&type=2-комнатная" onClick={() => setIsMobileMenuOpen(false)}>2-комнатные</Link>
-                <Link href="/?cat=daily&type=3-комнатная" onClick={() => setIsMobileMenuOpen(false)}>3-комнатные</Link>
-                <Link href="/?cat=daily&type=дом" onClick={() => setIsMobileMenuOpen(false)}>Дома</Link>
+                {user ? (
+                  <>
+                    <Link href="/dashboard" onClick={() => setIsMobileMenuOpen(false)}>Личный кабинет</Link>
+                    <button onClick={handleLogout}>Выйти из аккаунта</button>
+                  </>
+                ) : (
+                  <Link href="/login" onClick={() => setIsMobileMenuOpen(false)}>Вход/Регистрация</Link>
+                )}
+                <Link href="/dashboard?tab=add" onClick={() => setIsMobileMenuOpen(false)} className="mobile-plus">
+                  + Подать объявление бесплатно
+                </Link>
               </div>
             )}
 
-            <Link href="/dashboard?tab=add" onClick={() => setIsMobileMenuOpen(false)} className="mobile-link">Сниму</Link>
-            <Link href="/dashboard?tab=add" onClick={() => setIsMobileMenuOpen(false)} className="mobile-link">Подать</Link>
-
-            <div className="mobile-section-title" onClick={() => toggleSection('about')}>
+            {/* О САЙТЕ */}
+            <button className="mobile-section-title" onClick={() => toggleMain('about')}>
               <span>О сайте</span>
-              {openSection === 'about' ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-            </div>
-            {openSection === 'about' && (
+              {openMain.about ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+            </button>
+            {openMain.about && (
               <div className="mobile-submenu">
                 <Link href="/about" onClick={() => setIsMobileMenuOpen(false)}>О проекте</Link>
                 <Link href="/reviews" onClick={() => setIsMobileMenuOpen(false)}>Отзывы</Link>
@@ -256,15 +323,6 @@ export default function Header() {
             <Link href="/social" onClick={() => setIsMobileMenuOpen(false)} className="mobile-link" style={{ fontWeight: 'bold' }}>
               Соцсети
             </Link>
-
-            {user ? (
-              <>
-                <Link href="/dashboard" onClick={() => setIsMobileMenuOpen(false)} className="mobile-link" style={{ fontWeight: 'bold' }}>Личный кабинет</Link>
-                <button onClick={handleLogout} className="mobile-link" style={{ background: 'rgba(255,255,255,0.1)', border: 'none', textAlign: 'left', width: '100%', cursor: 'pointer' }}>Выйти из аккаунта</button>
-              </>
-            ) : (
-              <Link href="/login" onClick={() => setIsMobileMenuOpen(false)} className="mobile-link" style={{ background: 'white', color: '#3883e9', textAlign: 'center', borderRadius: '8px', fontWeight: 'bold', padding: '12px' }}>Вход / Регистрация</Link>
-            )}
           </div>
         </div>
       )}

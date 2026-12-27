@@ -10,6 +10,22 @@ import { Phone, Heart, List, ArrowDownUp, Check, Map as MapIcon, SlidersHorizont
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 
+const DISTRICTS = ["Центральный", "Октябрьский", "Железнодорожный", "Индустриальный", "Пригород"];
+
+function formatDate(v: any) {
+  if (!v) return "";
+  const d = v.seconds ? new Date(v.seconds * 1000) : new Date(v);
+  if (isNaN(d.getTime())) return "";
+  const now = new Date();
+  const sameDay = d.toDateString() === now.toDateString();
+  const yest = new Date(now); yest.setDate(now.getDate() - 1);
+  const isYesterday = d.toDateString() === yest.toDateString();
+  const time = d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+  if (sameDay) return `Сегодня в ${time}`;
+  if (isYesterday) return `Вчера в ${time}`;
+  return d.toLocaleDateString("ru-RU") + " " + time;
+}
+
 function HomeContent() {
   const [listings, setListings] = useState<any[]>([]);
   const [filteredListings, setFilteredListings] = useState<any[]>([]);
@@ -21,6 +37,7 @@ function HomeContent() {
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
   const [filterRooms, setFilterRooms] = useState<string[]>([]);
+  const [filterDistricts, setFilterDistricts] = useState<string[]>([]);
   const [filterFurniture, setFilterFurniture] = useState(false);
   const [filterNoFurniture, setFilterNoFurniture] = useState(false);
   const [filterDeposit, setFilterDeposit] = useState(false);
@@ -41,6 +58,7 @@ function HomeContent() {
 
   useEffect(() => {
     setMinPrice(""); setMaxPrice("");
+    setFilterRooms([]); setFilterDistricts([]);
     setFilterFurniture(false); setFilterNoFurniture(false);
     setFilterDeposit(false); setFilterNoDeposit(false);
     setFilterUtilities(false); setFilterNoUtilities(false);
@@ -90,6 +108,7 @@ function HomeContent() {
     if (minPrice) result = result.filter(l => l.price >= Number(minPrice));
     if (maxPrice) result = result.filter(l => l.price <= Number(maxPrice));
     if (filterRooms.length > 0) result = result.filter(l => filterRooms.includes(l.roomsType));
+    if (filterDistricts.length > 0) result = result.filter(l => filterDistricts.includes(l.district));
     if (filterFurniture) result = result.filter(l => l.furniture === "С мебелью");
     if (filterNoFurniture) result = result.filter(l => l.furniture === "Без мебели");
     if (filterDeposit) result = result.filter(l => l.deposit === "Нужен");
@@ -99,7 +118,7 @@ function HomeContent() {
 
     setFilteredListings(result);
     setCurrentPage(1);
-  }, [listings, sortBy, minPrice, maxPrice, filterRooms, filterFurniture, filterNoFurniture, filterDeposit, filterNoDeposit, filterUtilities, filterNoUtilities]);
+  }, [listings, sortBy, minPrice, maxPrice, filterRooms, filterDistricts, filterFurniture, filterNoFurniture, filterDeposit, filterNoDeposit, filterUtilities, filterNoUtilities]);
 
   const fetchListings = async () => {
     const querySnapshot = await getDocs(collection(db, "listings"));
@@ -159,6 +178,13 @@ function HomeContent() {
     const userDoc = await getDoc(userRef);
     if (!userDoc.exists()) return;
     const userData = userDoc.data();
+
+    if (category === "аренда" && !userData.isPaid) {
+      alert("Для просмотра контактов долгосрочной аренды необходимо оплатить услугу.");
+      router.push("/early-access");
+      return;
+    }
+
     if (userData.isBlocked === true) return alert("Ваш аккаунт заблокирован!");
 
     const now = new Date().getTime();
@@ -182,6 +208,11 @@ function HomeContent() {
   const handleRoomCheckbox = (room: string) => {
     if (filterRooms.includes(room)) setFilterRooms(filterRooms.filter(r => r !== room));
     else setFilterRooms([...filterRooms, room]);
+  };
+
+  const handleDistrictCheckbox = (d: string) => {
+    if (filterDistricts.includes(d)) setFilterDistricts(filterDistricts.filter(x => x !== d));
+    else setFilterDistricts([...filterDistricts, d]);
   };
 
   const sortLabels: any = {
@@ -338,6 +369,17 @@ function HomeContent() {
               </div>
             </div>
             <div style={{ marginBottom: '20px' }}>
+              <label style={{ display: 'block', fontSize: '14px', fontWeight: 500, color: '#202b38', marginBottom: '10px' }}>Район</label>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px' }}>
+                {DISTRICTS.map(d => (
+                  <label key={d} className="checkbox-label">
+                    <input type="checkbox" checked={filterDistricts.includes(d)} onChange={() => handleDistrictCheckbox(d)} />
+                    {d}
+                  </label>
+                ))}
+              </div>
+            </div>
+            <div style={{ marginBottom: '20px' }}>
               <label style={{ display: 'block', fontSize: '14px', fontWeight: 500, color: '#202b38', marginBottom: '10px' }}>Дополнительно</label>
               <label className="checkbox-label"><input type="checkbox" checked={filterFurniture} onChange={(e) => setFilterFurniture(e.target.checked)} /> С мебелью</label>
               <label className="checkbox-label"><input type="checkbox" checked={filterNoFurniture} onChange={(e) => setFilterNoFurniture(e.target.checked)} /> Без мебели</label>
@@ -375,6 +417,13 @@ function ListingCard({ item, userFavorites, toggleFavorite, handleShowContacts }
           </h3>
           <div style={{ background: '#ffdc61', padding: '4px 10px', borderRadius: '8px', fontWeight: 'bold' }}>{item.price} ₽</div>
         </div>
+
+        {item.createdAt && (
+          <p style={{ color: '#9ca3af', fontSize: '12px', margin: '0 0 6px 0' }}>
+            {formatDate(item.createdAt)}
+          </p>
+        )}
+
         <p style={{ color: '#788391', fontSize: '14px', margin: '0 0 15px 0' }}>{item.address} • {item.district} р-н • {item.area} м²</p>
 
         <div className="card-images" style={{ display: 'flex', gap: '10px', marginBottom: '15px', overflowX: 'auto', paddingBottom: '5px' }}>

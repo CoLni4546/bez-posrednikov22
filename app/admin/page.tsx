@@ -7,7 +7,21 @@ import Link from "next/link";
 import { ExternalLink, User as UserIcon, Edit, X, Search, CheckCircle, XCircle, RotateCcw, Download, Archive, Phone, List, BarChart3 } from "lucide-react";
 import { useRouter } from "next/navigation";
 
-const ADMIN_UID = process.env.NEXT_PUBLIC_ADMIN_UID || "WCm4l34PRagusHvOxwM6zr55rXm2";
+const ADMIN_UID = process.env.NEXT_PUBLIC_ADMIN_UID || "PBOxnLpl4nZ36hSYqiyXwoiHc333";
+
+function formatDate(v: any) {
+  if (!v) return "";
+  const d = v.seconds ? new Date(v.seconds * 1000) : new Date(v);
+  if (isNaN(d.getTime())) return "";
+  const now = new Date();
+  const sameDay = d.toDateString() === now.toDateString();
+  const yest = new Date(now); yest.setDate(now.getDate() - 1);
+  const isYesterday = d.toDateString() === yest.toDateString();
+  const time = d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+  if (sameDay) return `Сегодня в ${time}`;
+  if (isYesterday) return `Вчера в ${time}`;
+  return d.toLocaleDateString("ru-RU") + " " + time;
+}
 
 export default function Admin() {
   const [users, setUsers] = useState<any[]>([]);
@@ -28,12 +42,12 @@ export default function Admin() {
   useEffect(() => {
     const unsubscribe = auth.onAuthStateChanged((u) => {
       if (!u) {
-  router.push("/login");
-} else if (u.uid !== ADMIN_UID) {
-  router.push("/");
-} else {
-  fetchData();
-}
+        router.push("/login");
+      } else if (u.uid !== ADMIN_UID) {
+        router.push("/");
+      } else {
+        fetchData();
+      }
     });
     return () => unsubscribe();
   }, [router]);
@@ -139,6 +153,7 @@ export default function Admin() {
       roomsType: editingListing.roomsType,
       district: editingListing.district,
       area: Number(editingListing.area),
+      whoRents: editingListing.whoRents || "",
     });
     await writeLog("edit_listing", editingListing.id, "Объявление отредактировано");
     setEditingListing(null);
@@ -201,8 +216,8 @@ export default function Admin() {
         rows.push([u.id, u.phone || "", String(!!u.isPaid), String(!!u.isBlocked), s.created ? s.created.toISOString() : "", String(s.listingsCount), String(s.last21)]);
       });
     } else {
-      rows.push(["id", "userId", "title", "price", "address", "category", "status", "contactPhone", "createdAt"]);
-      listings.forEach(l => rows.push([l.id, l.userId || "", l.title || "", String(l.price ?? ""), l.address || "", l.category || "", l.status || "", l.contactPhone || "", l.createdAt?.seconds ? new Date(l.createdAt.seconds * 1000).toISOString() : ""]));
+      rows.push(["id", "userId", "title", "price", "address", "category", "status", "contactPhone", "whoRents", "createdAt"]);
+      listings.forEach(l => rows.push([l.id, l.userId || "", l.title || "", String(l.price ?? ""), l.address || "", l.category || "", l.status || "", l.contactPhone || "", l.whoRents || "", l.createdAt?.seconds ? new Date(l.createdAt.seconds * 1000).toISOString() : ""]));
     }
     const csv = "\uFEFF" + rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
@@ -413,6 +428,16 @@ export default function Admin() {
                           {statusBadge(l.status)}
                           <span style={{ fontSize: 12, color: '#6b7280', wordBreak: 'break-word' }}>{l.contactName || '—'} • {l.contactPhone || '—'}</span>
                         </div>
+                        {l.whoRents && (
+                          <p style={{ margin: '4px 0 0 0', fontSize: 12, color: '#374151', wordBreak: 'break-word' }}>
+                            Кто сдаёт: {l.whoRents}
+                          </p>
+                        )}
+                        {l.createdAt && (
+                          <p style={{ margin: '4px 0 0 0', fontSize: 12, color: '#6b7280' }}>
+                            Создано: {formatDate(l.createdAt)}
+                          </p>
+                        )}
                         {l.status === 'rejected' && l.rejectReason && (
                           <p style={{ margin: '5px 0 0 0', fontSize: 12, color: '#c62828' }}>Причина: {l.rejectReason}</p>
                         )}
@@ -508,6 +533,12 @@ export default function Admin() {
                 <option value="archived">В архиве</option>
                 <option value="rejected">Отклонено</option>
               </select>
+              <label style={{ fontSize: 13, color: 'gray' }}>Кто сдаёт (whoRents)</label>
+              <textarea
+                style={{ ...inputStyle, minHeight: 60 }}
+                value={editingListing.whoRents || ""}
+                onChange={e => setEditingListing({ ...editingListing, whoRents: e.target.value })}
+              />
               <label style={{ fontSize: 13, color: 'gray' }}>Описание</label>
               <textarea style={{ ...inputStyle, minHeight: 100 }} value={editingListing.description || ""} onChange={e => setEditingListing({ ...editingListing, description: e.target.value })} />
               <button type="submit" style={{ width: '100%', background: '#3883e9', color: 'white', padding: 12, border: 'none', borderRadius: 8, fontWeight: 'bold', cursor: 'pointer', marginTop: 10 }}>
@@ -563,6 +594,8 @@ export default function Admin() {
                   <div style={{ fontSize: 14, fontWeight: 600 }}>{l.title}</div>
                   <div style={{ fontSize: 12, color: '#6b7280' }}>{l.price} ₽ • {l.address}</div>
                   <div style={{ marginTop: 4 }}>{statusBadge(l.status)}</div>
+                  {l.whoRents && <div style={{ fontSize: 12, color: '#374151', marginTop: 4 }}>Кто сдаёт: {l.whoRents}</div>}
+                  {l.createdAt && <div style={{ fontSize: 12, color: '#6b7280', marginTop: 4 }}>Создано: {formatDate(l.createdAt)}</div>}
                 </div>
                 <Link href={`/listing/${l.id}`} target="_blank" style={{ color: '#3883e9', fontSize: 12, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 4 }}>
                   <ExternalLink size={14} /> Открыть

@@ -7,6 +7,28 @@ import { Phone, Heart, ArrowLeft, Archive } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+function wm(url: string) {
+  if (!url || !url.includes("res.cloudinary.com")) return url;
+  return url.replace(
+    "/upload/",
+    "/upload/l_text:Roboto_20_bold:bezposrednikov22,co_rgb:ffffff,o_70,g_south_east,x_10,y_10/"
+  );
+}
+
+function formatDate(v: any) {
+  if (!v) return "";
+  const d = v.seconds ? new Date(v.seconds * 1000) : new Date(v);
+  if (isNaN(d.getTime())) return "";
+  const now = new Date();
+  const sameDay = d.toDateString() === now.toDateString();
+  const yest = new Date(now); yest.setDate(now.getDate() - 1);
+  const isYesterday = d.toDateString() === yest.toDateString();
+  const time = d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+  if (sameDay) return `Сегодня в ${time}`;
+  if (isYesterday) return `Вчера в ${time}`;
+  return d.toLocaleDateString("ru-RU") + " " + time;
+}
+
 export default function ListingDetail({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params);
   const [listing, setListing] = useState<any>(null);
@@ -46,7 +68,6 @@ export default function ListingDetail({ params }: { params: Promise<{ id: string
             const favs = userDoc.data().favorites || [];
             if (favs.includes(resolvedParams.id)) setIsFav(true);
 
-            // ИСТОРИЯ ПРОСМОТРОВ
             const history = userDoc.data().viewHistory || [];
             const newEntry = {
               listingId: resolvedParams.id,
@@ -91,9 +112,14 @@ export default function ListingDetail({ params }: { params: Promise<{ id: string
       return;
     }
     if (listing.category === "аренда") {
-      alert("Для просмотра контактов долгосрочной аренды необходимо оплатить услугу 'Ранний доступ'.");
-      router.push("/early-access");
-      return;
+      const userRef0 = doc(db, "users", user.uid);
+      const userDoc0 = await getDoc(userRef0);
+      const userData0 = userDoc0.exists() ? userDoc0.data() : null;
+      if (!userData0?.isPaid) {
+        alert("Для просмотра контактов долгосрочной аренды необходимо оплатить услугу 'Ранний доступ'.");
+        router.push("/early-access");
+        return;
+      }
     }
 
     const userRef = doc(db, "users", user.uid);
@@ -111,7 +137,6 @@ export default function ListingDetail({ params }: { params: Promise<{ id: string
       return alert("Вы открыли более 10 контактов за 10 минут. Аккаунт заблокирован!");
     }
 
-    // Лимит 25 за 21 день
     const last21Days = views.filter((t: number) => now - t < 21 * 24 * 60 * 60 * 1000);
     if (last21Days.length >= 25) {
       await updateDoc(userRef, { isBlocked: true });
@@ -152,19 +177,25 @@ export default function ListingDetail({ params }: { params: Promise<{ id: string
             <div style={{ fontSize: '20px', fontWeight: 'bold', background: '#ffdc61', padding: '5px 15px', borderRadius: '8px' }}>{listing.price} ₽</div>
           </div>
 
-          <p style={{ color: '#788391', fontSize: '14px', marginBottom: '20px' }}>
+          <p style={{ color: '#788391', fontSize: '14px', marginBottom: '6px' }}>
             {listing.address} • {listing.district} р-н • {listing.area} м² {listing.floor ? `• ${listing.floor} этаж` : ''}
           </p>
 
+          {listing.createdAt && (
+            <p style={{ color: '#9ca3af', fontSize: '13px', marginBottom: '20px' }}>
+              Опубликовано: {formatDate(listing.createdAt)}
+            </p>
+          )}
+
           <div style={{ marginBottom: '20px' }}>
             <div className="main-image-container" style={{ width: '100%', borderRadius: '10px', overflow: 'hidden', marginBottom: '10px', background: '#f0f0f0' }}>
-              <img src={images[activeImage]} alt="Фото" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+              <img src={wm(images[activeImage])} alt="Фото" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
             </div>
             {images.length > 1 && (
               <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '5px' }}>
                 {images.map((img: string, idx: number) => (
                   <div key={idx} onClick={() => setActiveImage(idx)} style={{ width: '60px', height: '60px', borderRadius: '6px', overflow: 'hidden', cursor: 'pointer', border: activeImage === idx ? '2px solid #3883e9' : '2px solid transparent', opacity: activeImage === idx ? 1 : 0.6, flexShrink: 0 }}>
-                    <img src={img} style={{ width: '100%', height: '100%', objectFit: 'cover' }} alt="" />
+                    <img src={wm(img)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} alt="" />
                   </div>
                 ))}
               </div>

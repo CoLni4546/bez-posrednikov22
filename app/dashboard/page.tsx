@@ -7,6 +7,28 @@ import Header from "@/components/Header";
 import Link from "next/link";
 import { Trash2, UploadCloud, Archive, RotateCcw, UserX, Pencil, CheckSquare, Phone, CreditCard, Clock, Eye } from "lucide-react";
 
+function wm(url: string) {
+  if (!url || !url.includes("res.cloudinary.com")) return url;
+  return url.replace(
+    "/upload/",
+    "/upload/l_text:Roboto_20_bold:bezposrednikov22,co_rgb:ffffff,o_70,g_south_east,x_10,y_10/"
+  );
+}
+
+function formatDate(v: any) {
+  if (!v) return "";
+  const d = v.seconds ? new Date(v.seconds * 1000) : new Date(v);
+  if (isNaN(d.getTime())) return "";
+  const now = new Date();
+  const sameDay = d.toDateString() === now.toDateString();
+  const yest = new Date(now); yest.setDate(now.getDate() - 1);
+  const isYesterday = d.toDateString() === yest.toDateString();
+  const time = d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+  if (sameDay) return `Сегодня в ${time}`;
+  if (isYesterday) return `Вчера в ${time}`;
+  return d.toLocaleDateString("ru-RU") + " " + time;
+}
+
 function DashboardContent() {
   const [user, setUser] = useState<any>(null);
   const [userData, setUserData] = useState<any>(null);
@@ -412,10 +434,15 @@ function DashboardContent() {
               filteredMyListings.map(l => (
                 <div key={l.id} className="listing-item" style={{ opacity: l.status === 'archived' ? 0.7 : 1 }}>
                   <input type="checkbox" checked={selectedIds.includes(l.id)} onChange={() => toggleSelect(l.id)} style={{ width: 18, height: 18, accentColor: '#3883e9', flexShrink: 0 }} />
-                  <img src={l.images?.[0] || l.imageUrl} alt="" className="listing-img" />
+                  <img src={wm(l.images?.[0] || l.imageUrl)} alt="" className="listing-img" />
                   <div style={{ flex: 1 }}>
                     <h3 style={{ margin: '0 0 5px 0', fontSize: 16 }}>{l.title}</h3>
                     <p style={{ margin: 0, color: 'gray', fontSize: 13, marginBottom: '5px' }}>{l.address} • {l.price} ₽</p>
+                    {l.createdAt && (
+                      <p style={{ margin: '0 0 5px 0', fontSize: 12, color: 'gray' }}>
+                        Опубликовано: {formatDate(l.createdAt)}
+                      </p>
+                    )}
                     {l.expiresAt && (
                       <p style={{ margin: '0 0 10px 0', fontSize: '12px', color: 'gray' }}>
                         Истекает: {new Date(l.expiresAt.seconds * 1000).toLocaleDateString()}
@@ -459,7 +486,7 @@ function DashboardContent() {
               favorites.map(l => (
                 <div key={l.id} className="listing-item" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
                   <div style={{ display: 'flex', gap: 15, alignItems: 'center' }}>
-                    <img src={l.images?.[0] || l.imageUrl} alt="" className="listing-img" />
+                    <img src={wm(l.images?.[0] || l.imageUrl)} alt="" className="listing-img" />
                     <div style={{ flex: 1 }}>
                       <h3 style={{ margin: '0 0 5px 0', fontSize: 16 }}>{l.title}</h3>
                       <p style={{ margin: '0 0 5px 0', color: 'gray', fontSize: 13 }}>{l.address} • {l.district} р-н</p>
@@ -494,7 +521,7 @@ function DashboardContent() {
             ) : (
               userData.viewHistory.map((h: any) => (
                 <div key={h.listingId + h.viewedAt} className="listing-item">
-                  {h.image && <img src={h.image} alt="" className="listing-img" />}
+                  {h.image && <img src={wm(h.image)} alt="" className="listing-img" />}
                   <div style={{ flex: 1 }}>
                     <h3 style={{ margin: '0 0 5px 0', fontSize: 16 }}>{h.title}</h3>
                     <p style={{ margin: '0 0 5px 0', color: 'gray', fontSize: 13 }}>{h.address} • {h.price} ₽</p>
@@ -628,7 +655,7 @@ function DashboardContent() {
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
                   {existingImages.map((img, idx) => (
                     <div key={idx} style={{ position: 'relative' }}>
-                      <img src={img} alt="" style={{ width: 80, height: 60, objectFit: 'cover', borderRadius: 6 }} />
+                      <img src={wm(img)} alt="" style={{ width: 80, height: 60, objectFit: 'cover', borderRadius: 6 }} />
                       <button type="button" onClick={() => setExistingImages(existingImages.filter((_, i) => i !== idx))} style={{ position: 'absolute', top: -6, right: -6, background: '#c62828', color: 'white', border: 'none', borderRadius: '50%', width: 20, height: 20, cursor: 'pointer', fontSize: 12, lineHeight: 1 }}>×</button>
                     </div>
                   ))}
@@ -637,10 +664,30 @@ function DashboardContent() {
               <label style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', border: '2px dashed #3883e9', borderRadius: '12px', padding: '20px', background: '#f0f7ff', cursor: 'pointer' }}>
                 <UploadCloud size={32} color="#3883e9" style={{ marginBottom: '10px' }} />
                 <span style={{ fontSize: '14px', color: '#3883e9', fontWeight: 500, textAlign: 'center' }}>Нажмите, чтобы выбрать фото</span>
-                <input type="file" multiple accept="image/*" onChange={e => setImageFiles(Array.from(e.target.files || []))} style={{ display: 'none' }} />
+                <input
+                  type="file"
+                  multiple
+                  accept="image/*"
+                  onChange={e => {
+                    const files = Array.from(e.target.files || []);
+                    setImageFiles(prev => [...prev, ...files]);
+                    e.target.value = "";
+                  }}
+                  style={{ display: 'none' }}
+                />
               </label>
               {imageFiles.length > 0 && (
-                <p style={{ fontSize: '14px', color: '#65bd0c', marginTop: '10px', fontWeight: 500 }}>Выбрано файлов: {imageFiles.length}</p>
+                <>
+                  <p style={{ fontSize: '14px', color: '#65bd0c', marginTop: '10px', fontWeight: 500 }}>Выбрано файлов: {imageFiles.length}</p>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+                    {imageFiles.map((f, idx) => (
+                      <div key={idx} style={{ position: 'relative' }}>
+                        <img src={URL.createObjectURL(f)} alt="" style={{ width: 80, height: 60, objectFit: 'cover', borderRadius: 6 }} />
+                        <button type="button" onClick={() => setImageFiles(imageFiles.filter((_, i) => i !== idx))} style={{ position: 'absolute', top: -6, right: -6, background: '#c62828', color: 'white', border: 'none', borderRadius: '50%', width: 20, height: 20, cursor: 'pointer', fontSize: 12, lineHeight: 1 }}>×</button>
+                      </div>
+                    ))}
+                  </div>
+                </>
               )}
             </div>
 
