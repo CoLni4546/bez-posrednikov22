@@ -7,7 +7,7 @@ import Link from "next/link";
 import { ExternalLink, User as UserIcon, Edit, X, Search, CheckCircle, XCircle, RotateCcw, Download, Archive, Phone, List, BarChart3 } from "lucide-react";
 import { useRouter } from "next/navigation";
 
-const ADMIN_UID = process.env.NEXT_PUBLIC_ADMIN_UID || "PBOxnLpl4nZ36hSYqiyXwoiHc333";
+const ADMIN_UID = process.env.NEXT_PUBLIC_ADMIN_UID || "U7wcA6vrS7Y6oVRD2hftyfr5OcH2";
 
 function formatDate(v: any) {
   if (!v) return "";

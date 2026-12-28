@@ -15,6 +15,17 @@ function wm(url: string) {
   );
 }
 
+function formatPhonePretty(raw: string) {
+  const d = String(raw || "").replace(/\D/g, "");
+  if (d.length === 11 && (d.startsWith("7") || d.startsWith("8"))) {
+    return `+7 (${d.slice(1, 4)}) ${d.slice(4, 7)}-${d.slice(7, 9)}-${d.slice(9, 11)}`;
+  }
+  if (d.length === 10 && d.startsWith("9")) {
+    return `+7 (${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6, 8)}-${d.slice(8, 10)}`;
+  }
+  return raw || "";
+}
+
 function formatDate(v: any) {
   if (!v) return "";
   const d = v.seconds ? new Date(v.seconds * 1000) : new Date(v);
@@ -305,9 +316,6 @@ function DashboardContent() {
     outline: 'none', fontSize: '15px', background: '#ffffff', boxSizing: 'border-box' as const, color: '#333'
   };
 
-  const regCreated = userData?.createdAt?.seconds ? new Date(userData.createdAt.seconds * 1000) : (userData?.createdAt ? new Date(userData.createdAt) : new Date());
-  const daysSinceReg = Math.floor((new Date().getTime() - regCreated.getTime()) / (1000 * 60 * 60 * 24));
-  const daysLeft = Math.max(0, 21 - daysSinceReg);
   const contactViews: number[] = userData?.contactViews || [];
   const last21Days = contactViews.filter(t => new Date().getTime() - t < 21 * 24 * 60 * 60 * 1000);
   const contactsLeft = Math.max(0, 25 - last21Days.length);
@@ -352,7 +360,9 @@ function DashboardContent() {
         <div className="header-panel" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', background: 'white', padding: '20px', borderRadius: '12px' }}>
           <div>
             <h1 style={{ fontSize: '22px', margin: 0 }}>Личный кабинет</h1>
-            <p style={{ margin: '5px 0 0 0', color: 'gray', fontSize: '14px', wordBreak: 'break-all' }}>{user?.email}</p>
+            <p style={{ margin: '5px 0 0 0', color: 'gray', fontSize: '14px', wordBreak: 'break-all' }}>
+                      {formatPhonePretty(user?.email ? user.email.split("@")[0] : (userData?.phone || ""))}
+            </p>
           </div>
           <div style={{ display: 'flex', gap: '10px' }}>
             <Link href="/" style={{ background: '#e7e9ed', color: '#333', padding: '10px 20px', borderRadius: '8px', textDecoration: 'none', fontSize: '14px', fontWeight: 500 }}>На главную</Link>
@@ -366,10 +376,6 @@ function DashboardContent() {
           <div className="status-pill" style={{ background: userData?.isPaid ? '#e8f5e9' : '#ffebee', color: userData?.isPaid ? '#2e7d32' : '#c62828' }}>
             <CreditCard size={15} />
             {userData?.isPaid ? "Оплачено навсегда" : "Не оплачено"}
-          </div>
-          <div className="status-pill" style={{ background: '#f0f7ff', color: '#2874dc' }}>
-            <Clock size={15} />
-            Регистрация: осталось {daysLeft} из 21 дн.
           </div>
           <div className="status-pill" style={{ background: contactsLeft > 5 ? '#f0f7ff' : '#fff3e0', color: contactsLeft > 5 ? '#2874dc' : '#ef6c00' }}>
             <Eye size={15} />
