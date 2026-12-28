@@ -2,28 +2,48 @@
 import Link from "next/link";
 import { auth } from "@/lib/firebase";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Bell, User, Menu, X, ChevronDown, ChevronUp } from "lucide-react";
 
 export default function Header() {
   const [user, setUser] = useState<any>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [notifications, setNotifications] = useState<any[]>([]);
+  const [isNotifOpen, setIsNotifOpen] = useState(false);
+  const notifRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
 
-  // По умолчанию всё открыто
-  const [openMain, setOpenMain] = useState<Record<string, boolean>>({
-    listings: true,
-    cabinet: true,
-    about: true,
-  });
-  const [openRent, setOpenRent] = useState<Record<string, boolean>>({
-    long: true,
-    daily: true,
-  });
+  useEffect(() => {
+    const unsub = auth.onAuthStateChanged(async (u) => {
+      setUser(u);
+      if (u) {
+        try {
+          const { getDocs, query, collection, where, orderBy, limit } = await import("firebase/firestore");
+          const { db } = await import("@/lib/firebase");
+          const q = query(
+            collection(db, "notifications"),
+            where("userId", "==", u.uid),
+            orderBy("createdAt", "desc"),
+            limit(20)
+          );
+          const snap = await getDocs(q);
+          setNotifications(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+        } catch (e) {
+          console.error("Ошибка загрузки уведомлений:", e);
+        }
+      } else {
+        setNotifications([]);
+      }
+    });
+    return () => unsub();
+  }, []);
 
   useEffect(() => {
-    const unsub = auth.onAuthStateChanged((u) => setUser(u));
-    return () => unsub();
+    function handleClick(e: MouseEvent) {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) setIsNotifOpen(false);
+    }
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
   }, []);
 
   useEffect(() => {
@@ -38,11 +58,7 @@ export default function Header() {
     router.push("/");
   };
 
-  const toggleMain = (key: string) =>
-    setOpenMain(prev => ({ ...prev, [key]: !prev[key] }));
-
-  const toggleRent = (key: string) =>
-    setOpenRent(prev => ({ ...prev, [key]: !prev[key] }));
+  const unreadCount = notifications.filter(n => !n.read).length;
 
   return (
     <header style={{ backgroundColor: '#3883e9', position: 'sticky', top: 0, zIndex: 50, boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }}>
@@ -69,6 +85,22 @@ export default function Header() {
         .dropdown-link:hover { opacity: 0.7; }
 
         .mobile-cabinet-btn { display: none; }
+
+        .notif-dropdown {
+          position: absolute; right: 0; top: 100%; margin-top: 10px;
+          background: white; border-radius: 12px; min-width: 320px; max-width: 360px;
+          box-shadow: 0 10px 30px rgba(0,0,0,0.2); z-index: 1000;
+          max-height: 400px; overflow-y: auto; padding: 10px 0;
+        }
+        .notif-item {
+          padding: 10px 15px; cursor: pointer; border-bottom: 1px solid #e7e9ed;
+        }
+        .notif-item:hover { background: #f8f9fa; }
+        .notif-badge {
+          position: absolute; top: -4px; right: -6px;
+          background: #ff8d34; color: white; font-size: 10px; font-weight: 700;
+          border-radius: 10px; padding: 1px 5px;
+        }
 
         @media (max-width: 900px) {
           .desktop-nav { display: none; }
@@ -211,7 +243,46 @@ export default function Header() {
         </nav>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexShrink: 0 }}>
-          <button className="desktop-nav" style={{ background: 'none', border: 'none', color: 'white', cursor: 'pointer' }}><Bell size={20} /></button>
+          {user && (
+            <div ref={notifRef} className="desktop-nav" style={{ position: 'relative' }}>
+              <button
+                onClick={() => setIsNotifOpen(!isNotifOpen)}
+                style={{ background: 'none', border: 'none', color: 'white', cursor: 'pointer', position: 'relative' }}
+              >
+                <Bell size={20} />
+                {unreadCount > 0 && <span className="notif-badge">{unreadCount}</span>}
+              </button>
+              {isNotifOpen && (
+                <div className="notif-dropdown">
+                  {notifications.length === 0 ? (
+                    <p style={{ padding: '10px 15px', color: '#788391', fontSize: 13 }}>Уведомлений нет</p>
+                  ) : notifications.map(n => (
+                    <div
+                      key={n.id}
+                      className="notif-item"
+                      style={{ background: n.read ? 'white' : '#f0f7ff' }}
+                      onClick={async () => {
+                        const { doc, updateDoc } = await import("firebase/firestore");
+                        const { db } = await import("@/lib/firebase");
+                        if (!n.read) {
+                          await updateDoc(doc(db, "notifications", n.id), { read: true });
+                          setNotifications(prev => prev.map(x => x.id === n.id ? { ...x, read: true } : x));
+                        }
+                        if (n.link) router.push(n.link);
+                        setIsNotifOpen(false);
+                      }}
+                    >
+                      <div style={{ fontSize: 14, fontWeight: 600, color: '#202b38' }}>{n.title}</div>
+                      <div style={{ fontSize: 13, color: '#4c5967' }}>{n.text}</div>
+                      <div style={{ fontSize: 11, color: '#9ca3af', marginTop: 4 }}>
+                        {n.createdAt?.seconds ? new Date(n.createdAt.seconds * 1000).toLocaleString() : ''}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           {user ? (
             <>
@@ -243,82 +314,39 @@ export default function Header() {
               </Link>
             )}
 
-            {/* ОБЪЯВЛЕНИЯ */}
-            <button className="mobile-section-title" onClick={() => toggleMain('listings')}>
-              <span>Объявления</span>
-              {openMain.listings ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-            </button>
-            {openMain.listings && (
-              <div className="mobile-submenu">
-                <button className="mobile-sublabel" onClick={() => toggleRent('long')}>
-                  <span>Долгосрочная аренда</span>
-                  {openRent.long ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                </button>
-                {openRent.long && (
-                  <div className="mobile-subsub">
-                    <Link href="/?cat=rent" onClick={() => setIsMobileMenuOpen(false)}>Все квартиры</Link>
-                    <Link href="/?cat=rent&type=студия" onClick={() => setIsMobileMenuOpen(false)}>Студии</Link>
-                    <Link href="/?cat=rent&type=1-комнатная" onClick={() => setIsMobileMenuOpen(false)}>1-комнатные</Link>
-                    <Link href="/?cat=rent&type=2-комнатная" onClick={() => setIsMobileMenuOpen(false)}>2-комнатные</Link>
-                    <Link href="/?cat=rent&type=3-комнатная" onClick={() => setIsMobileMenuOpen(false)}>3-комнатные</Link>
-                    <Link href="/?cat=rent&type=дом" onClick={() => setIsMobileMenuOpen(false)}>Дома</Link>
-                  </div>
-                )}
+            <div className="mobile-group">
+              <div className="mobile-group-title">Объявления</div>
+              <Link href="/?cat=rent" onClick={() => setIsMobileMenuOpen(false)} className="mobile-link">Все квартиры</Link>
+              <Link href="/?cat=rent&type=студия" onClick={() => setIsMobileMenuOpen(false)} className="mobile-link">Студии</Link>
+              <Link href="/?cat=rent&type=1-комнатная" onClick={() => setIsMobileMenuOpen(false)} className="mobile-link">1-комнатные</Link>
+              <Link href="/?cat=rent&type=2-комнатная" onClick={() => setIsMobileMenuOpen(false)} className="mobile-link">2-комнатные</Link>
+              <Link href="/?cat=rent&type=3-комнатная" onClick={() => setIsMobileMenuOpen(false)} className="mobile-link">3-комнатные</Link>
+              <Link href="/?cat=rent&type=дом" onClick={() => setIsMobileMenuOpen(false)} className="mobile-link">Дома</Link>
+              <Link href="/?cat=daily" onClick={() => setIsMobileMenuOpen(false)} className="mobile-link">Посуточно</Link>
+              <Link href="/dashboard?tab=add" onClick={() => setIsMobileMenuOpen(false)} className="mobile-link" style={{ fontWeight: 'bold', color: '#ffd966' }}>Подать бесплатно</Link>
+            </div>
 
-                <button className="mobile-sublabel" onClick={() => toggleRent('daily')}>
-                  <span>Посуточная аренда</span>
-                  {openRent.daily ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                </button>
-                {openRent.daily && (
-                  <div className="mobile-subsub">
-                    <Link href="/?cat=daily" onClick={() => setIsMobileMenuOpen(false)}>Все посуточно</Link>
-                    <Link href="/?cat=daily&type=студия" onClick={() => setIsMobileMenuOpen(false)}>Студии</Link>
-                    <Link href="/?cat=daily&type=1-комнатная" onClick={() => setIsMobileMenuOpen(false)}>1-комнатные</Link>
-                    <Link href="/?cat=daily&type=2-комнатная" onClick={() => setIsMobileMenuOpen(false)}>2-комнатные</Link>
-                  </div>
-                )}
+            <div className="mobile-group">
+              <div className="mobile-group-title">Личный кабинет</div>
+              {user ? (
+                <>
+                  <Link href="/dashboard" onClick={() => setIsMobileMenuOpen(false)} className="mobile-link" style={{ fontWeight: 'bold' }}>Личный кабинет</Link>
+                  <button onClick={handleLogout} className="mobile-link" style={{ background: 'rgba(255,255,255,0.1)', textAlign: 'left', borderRadius: 6, padding: '8px 10px' }}>Выйти из аккаунта</button>
+                </>
+              ) : (
+                <Link href="/login" onClick={() => setIsMobileMenuOpen(false)} className="mobile-link" style={{ fontWeight: 'bold' }}>Вход/Регистрация</Link>
+              )}
+            </div>
 
-                <Link href="/dashboard?tab=add" onClick={() => setIsMobileMenuOpen(false)}>Сниму</Link>
-                <Link href="/dashboard?tab=add" onClick={() => setIsMobileMenuOpen(false)}>Подать</Link>
-              </div>
-            )}
-
-            {/* ЛИЧНЫЙ КАБИНЕТ */}
-            <button className="mobile-section-title" onClick={() => toggleMain('cabinet')}>
-              <span>Личный кабинет</span>
-              {openMain.cabinet ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-            </button>
-            {openMain.cabinet && (
-              <div className="mobile-submenu">
-                {user ? (
-                  <>
-                    <Link href="/dashboard" onClick={() => setIsMobileMenuOpen(false)}>Личный кабинет</Link>
-                    <button onClick={handleLogout}>Выйти из аккаунта</button>
-                  </>
-                ) : (
-                  <Link href="/login" onClick={() => setIsMobileMenuOpen(false)}>Вход/Регистрация</Link>
-                )}
-                <Link href="/dashboard?tab=add" onClick={() => setIsMobileMenuOpen(false)} className="mobile-plus">
-                  + Подать объявление бесплатно
-                </Link>
-              </div>
-            )}
-
-            {/* О САЙТЕ */}
-            <button className="mobile-section-title" onClick={() => toggleMain('about')}>
-              <span>О сайте</span>
-              {openMain.about ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-            </button>
-            {openMain.about && (
-              <div className="mobile-submenu">
-                <Link href="/about" onClick={() => setIsMobileMenuOpen(false)}>О проекте</Link>
-                <Link href="/reviews" onClick={() => setIsMobileMenuOpen(false)}>Отзывы</Link>
-                <Link href="/contacts" onClick={() => setIsMobileMenuOpen(false)}>Контакты</Link>
-                <Link href="/early-access" onClick={() => setIsMobileMenuOpen(false)}>Ранний доступ</Link>
-                <Link href="/rules" onClick={() => setIsMobileMenuOpen(false)}>Правила и рекомендации</Link>
-                <Link href="/contracts" onClick={() => setIsMobileMenuOpen(false)}>Образцы договоров</Link>
-              </div>
-            )}
+            <div className="mobile-group">
+              <div className="mobile-group-title">О сайте</div>
+              <Link href="/about" onClick={() => setIsMobileMenuOpen(false)} className="mobile-link">О проекте</Link>
+              <Link href="/reviews" onClick={() => setIsMobileMenuOpen(false)} className="mobile-link">Отзывы</Link>
+              <Link href="/contacts" onClick={() => setIsMobileMenuOpen(false)} className="mobile-link">Контакты</Link>
+              <Link href="/early-access" onClick={() => setIsMobileMenuOpen(false)} className="mobile-link">Ранний доступ</Link>
+              <Link href="/rules" onClick={() => setIsMobileMenuOpen(false)} className="mobile-link">Правила</Link>
+              <Link href="/contracts" onClick={() => setIsMobileMenuOpen(false)} className="mobile-link">Образцы договоров</Link>
+            </div>
 
             <Link href="/social" onClick={() => setIsMobileMenuOpen(false)} className="mobile-link" style={{ fontWeight: 'bold' }}>
               Соцсети

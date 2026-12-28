@@ -455,6 +455,30 @@ function ListingCard({ item, userFavorites, toggleFavorite, handleShowContacts }
           <Heart size={22} fill={userFavorites.includes(item.id) ? "#ee6d70" : "none"} color={userFavorites.includes(item.id) ? "#ee6d70" : "#6f7882"} />
         </button>
       </div>
+      <div style={{ marginTop: '10px', textAlign: 'right' }}>
+        <button
+          onClick={async (e) => {
+            e.preventDefault();
+            if (!auth.currentUser) return alert("Войдите, чтобы пожаловаться");
+            const reason = prompt("Причина жалобы (например: мошенничество, неверные данные, спам):");
+            if (!reason) return;
+            const { addDoc, collection } = await import("firebase/firestore");
+            await addDoc(collection(db, "reports"), {
+              listingId: item.id,
+              listingTitle: item.title || "",
+              listingUserId: item.userId || "",
+              userId: auth.currentUser.uid,
+              reason,
+              status: "new",
+              createdAt: new Date(),
+            });
+            alert("Жалоба отправлена. Спасибо!");
+          }}
+          style={{ background: "none", border: "none", color: "#c62828", fontSize: 12, cursor: "pointer", textDecoration: "underline" }}
+        >
+          Пожаловаться
+        </button>
+      </div>
     </div>
   );
 }

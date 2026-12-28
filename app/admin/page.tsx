@@ -3,7 +3,7 @@ import { useEffect, useState, useMemo } from "react";
 import { auth, db } from "@/lib/firebase";
 import Header from "@/components/Header";
 import Link from "next/link";
-import { ExternalLink, User as UserIcon, Edit, X, Search, CheckCircle, XCircle, RotateCcw, Download, Archive, Phone, List, BarChart3 } from "lucide-react";
+import { ExternalLink, User as UserIcon, Edit, X, Search, CheckCircle, XCircle, RotateCcw, Download, Archive, Phone, List, BarChart3, Flag } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { collection, getDocs, doc, updateDoc, deleteDoc, addDoc, getDoc } from "firebase/firestore";
 
@@ -27,6 +27,7 @@ export default function Admin() {
   const [users, setUsers] = useState<any[]>([]);
   const [listings, setListings] = useState<any[]>([]);
   const [logs, setLogs] = useState<any[]>([]);
+  const [reports, setReports] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [userTab, setUserTab] = useState<"active" | "blocked">("active");
   const [listingTab, setListingTab] = useState<"all" | "pending" | "active" | "archived" | "rejected">("all");
@@ -37,9 +38,8 @@ export default function Admin() {
   const [rejectReason, setRejectReason] = useState("");
   const [viewingUserListings, setViewingUserListings] = useState<any>(null);
   const [showLogs, setShowLogs] = useState(false);
+  const [showReports, setShowReports] = useState(true);
   const router = useRouter();
-
-  const ADMIN_UID = process.env.NEXT_PUBLIC_ADMIN_UID || "U7wcA6vrS7Y6oVRD2hftyfr5OcH2";
 
   useEffect(() => {
     const unsubscribe = auth.onAuthStateChanged(async (u) => {
@@ -64,16 +64,20 @@ export default function Admin() {
 
   async function fetchData() {
     setLoading(true);
-    const [listingsSnap, usersSnap, logsSnap] = await Promise.all([
+    const [listingsSnap, usersSnap, logsSnap, reportsSnap] = await Promise.all([
       getDocs(collection(db, "listings")),
       getDocs(collection(db, "users")),
       getDocs(collection(db, "moderationLogs")),
+      getDocs(collection(db, "reports")),
     ]);
     setListings(listingsSnap.docs.map(d => ({ id: d.id, ...d.data() })));
     setUsers(usersSnap.docs.map(d => ({ id: d.id, ...d.data() })));
     const logsArr = logsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
     logsArr.sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
     setLogs(logsArr);
+    const reportsArr = reportsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    reportsArr.sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+    setReports(reportsArr);
     setLoading(false);
   }
 
@@ -83,9 +87,17 @@ export default function Admin() {
     });
   };
 
+  const notify = async (userId: string, title: string, text: string, link?: string) => {
+    if (!userId) return;
+    await addDoc(collection(db, "notifications"), {
+      userId, title, text, link: link || "", read: false, createdAt: new Date(),
+    });
+  };
+
   const blockUser = async (id: string, currentStatus: boolean) => {
     await updateDoc(doc(db, "users", id), { isBlocked: !currentStatus });
     await writeLog(currentStatus ? "unblock_user" : "block_user", id, currentStatus ? "Разблокирован" : "Заблокирован");
+    await notify(id, currentStatus ? "Аккаунт разблокирован" : "Аккаунт заблокирован", currentStatus ? "Доступ восстановлен." : "Ваш аккаунт заблокирован администратором.", `/dashboard`);
     fetchData();
   };
 
@@ -93,12 +105,14 @@ export default function Admin() {
     if (!confirm("Сбросить лимит открытых контактов и снять блокировку?")) return;
     await updateDoc(doc(db, "users", id), { contactViews: [], isBlocked: false });
     await writeLog("reset_contacts", id, "Лимит контактов сброшен, блокировка снята");
+    await notify(id, "Лимит контактов сброшен", "Лимит контактов сброшен, блокировка снята.", `/dashboard`);
     fetchData();
   };
 
   const togglePaid = async (id: string, current: boolean) => {
     await updateDoc(doc(db, "users", id), { isPaid: !current });
     await writeLog("toggle_paid", id, current ? "Снята отметка оплаты" : "Отмечено как оплачено");
+    await notify(id, current ? "Отметка оплаты снята" : "Оплата получена", current ? "Оплата снята." : "Доступ активирован.", `/dashboard`);
     fetchData();
   };
 
@@ -115,6 +129,8 @@ export default function Admin() {
   const approveListing = async (id: string) => {
     await updateDoc(doc(db, "listings", id), { status: "active", rejectReason: "" });
     await writeLog("approve_listing", id, "Объявление одобрено");
+    const l = listings.find(x => x.id === id);
+    await notify(l?.userId, "Объявление одобрено", `Ваше объявление "${l?.title || ""}" опубликовано.`, `/listing/${id}`);
     fetchData();
   };
 
@@ -126,6 +142,7 @@ export default function Admin() {
       rejectReason: rejectReason.trim() || "Без указания причины",
     });
     await writeLog("reject_listing", rejectingListing.id, `Отклонено: ${rejectReason.trim() || "Без причины"}`);
+    await notify(rejectingListing.userId, "Объявление отклонено", `Причина: ${rejectReason || "не указана"}`, `/dashboard`);
     setRejectingListing(null);
     setRejectReason("");
     fetchData();
@@ -134,19 +151,43 @@ export default function Admin() {
   const archiveListing = async (id: string) => {
     await updateDoc(doc(db, "listings", id), { status: "archived" });
     await writeLog("archive_listing", id, "Переведено в архив");
+    const l = listings.find(x => x.id === id);
+    await notify(l?.userId, "Объявление в архиве", `Ваше объявление "${l?.title || ""}" снято с публикации.`, `/dashboard`);
     fetchData();
   };
 
   const restoreListing = async (id: string) => {
     await updateDoc(doc(db, "listings", id), { status: "active" });
     await writeLog("restore_listing", id, "Возвращено из архива");
+    const l = listings.find(x => x.id === id);
+    await notify(l?.userId, "Объявление возвращено", `Ваше объявление "${l?.title || ""}" снова активно.`, `/listing/${id}`);
     fetchData();
   };
 
   const deleteListing = async (id: string) => {
     if (!confirm("Удалить объявление?")) return;
+    const l = listings.find(x => x.id === id);
     await deleteDoc(doc(db, "listings", id));
-    await writeLog("delete_listing", id, "Объявление удалено");
+    try {
+      const reportsSnap = await getDocs(collection(db, "reports"));
+      const related = reportsSnap.docs.filter(d => d.data().listingId === id);
+      for (const r of related) await deleteDoc(doc(db, "reports", r.id));
+    } catch (e) { console.error("Ошибка при удалении жалоб:", e); }
+    await writeLog("delete_listing", id, "Объявление удалено (жалобы удалены)");
+    await notify(l?.userId, "Объявление удалено", `Ваше объявление "${l?.title || ""}" удалено.`, `/dashboard`);
+    fetchData();
+  };
+
+  const rejectReport = async (id: string) => {
+    await updateDoc(doc(db, "reports", id), { status: "rejected" });
+    await writeLog("reject_report", id, "Жалоба отклонена");
+    fetchData();
+  };
+
+  const deleteReport = async (id: string) => {
+    if (!confirm("Удалить жалобу?")) return;
+    await deleteDoc(doc(db, "reports", id));
+    await writeLog("delete_report", id, "Жалоба удалена");
     fetchData();
   };
 
@@ -216,6 +257,11 @@ export default function Admin() {
     archived: listings.filter(l => l.status === "archived").length,
     rejected: listings.filter(l => l.status === "rejected").length,
   }), [users, listings]);
+
+  const reportCounts = useMemo(() => ({
+    total: reports.length,
+    new: reports.filter(r => r.status === "new").length,
+  }), [reports]);
 
   const exportCSV = (type: "users" | "listings") => {
     let rows: string[][] = [];
@@ -492,6 +538,51 @@ export default function Admin() {
               ))}
             </div>
           </div>
+        </div>
+
+        <div style={{ marginTop: 20, background: 'white', borderRadius: 12, padding: 20, boxShadow: '0 2px 10px rgba(0,0,0,0.05)' }}>
+          <button onClick={() => setShowReports(!showReports)} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, fontSize: 17, fontWeight: 600, padding: 0 }}>
+            <Flag size={18} /> Жалобы ({reportCounts.total}) {showReports ? '▲' : '▼'}
+            {reportCounts.new > 0 && (
+              <span style={{ background: '#dc3545', color: 'white', borderRadius: 10, padding: '1px 7px', fontSize: 11 }}>{reportCounts.new} новых</span>
+            )}
+          </button>
+          {showReports && (
+            <div style={{ marginTop: 12, maxHeight: 400, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {reports.length === 0 ? <p style={{ color: 'gray' }}>Жалоб пока нет</p> : reports.map(r => (
+                <div key={r.id} style={{ fontSize: 13, padding: '10px 12px', background: r.status === 'new' ? '#fff7f7' : '#f8f9fa', borderRadius: 8, border: '1px solid #e7e9ed' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 600, wordBreak: 'break-word' }}>{r.listingTitle || "Без названия"}</div>
+                      <div style={{ color: '#6b7280' }}>Причина: {r.reason}</div>
+                      <div style={{ color: '#9ca3af', fontSize: 12 }}>
+                        {r.createdAt?.seconds ? new Date(r.createdAt.seconds * 1000).toLocaleString() : '—'}
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+                      <Link href={`/listing/${r.listingId}`} target="_blank" style={{ color: '#3883e9', fontSize: 12, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 4 }}>
+                        <ExternalLink size={14} /> Открыть
+                      </Link>
+                      <button onClick={() => deleteListing(r.listingId)} style={{ background: '#dc3545', color: 'white', border: 'none', padding: '5px 9px', borderRadius: 6, cursor: 'pointer', fontSize: 12 }}>
+                        Удалить объявление
+                      </button>
+                      {r.listingUserId && (
+                        <button onClick={() => blockUser(r.listingUserId, false)} style={{ background: '#6c757d', color: 'white', border: 'none', padding: '5px 9px', borderRadius: 6, cursor: 'pointer', fontSize: 12 }}>
+                          Заблокировать автора
+                        </button>
+                      )}
+                      <button onClick={() => rejectReport(r.id)} style={{ background: 'white', border: '1px solid #d1d5db', padding: '5px 9px', borderRadius: 6, cursor: 'pointer', fontSize: 12 }}>
+                        Отклонить
+                      </button>
+                      <button onClick={() => deleteReport(r.id)} style={{ background: 'none', border: 'none', color: '#c62828', cursor: 'pointer', fontSize: 12 }}>
+                        Удалить жалобу
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <div style={{ marginTop: 20, background: 'white', borderRadius: 12, padding: 20, boxShadow: '0 2px 10px rgba(0,0,0,0.05)' }}>

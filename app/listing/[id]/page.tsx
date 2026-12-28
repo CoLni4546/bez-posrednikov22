@@ -1,6 +1,6 @@
 "use client";
 import { use, useEffect, useState } from "react";
-import { doc, getDoc, updateDoc, arrayUnion, arrayRemove, deleteDoc } from "firebase/firestore";
+import { doc, getDoc, updateDoc, arrayUnion, arrayRemove, deleteDoc, addDoc, collection } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import Header from "@/components/Header";
 import { Phone, Heart, ArrowLeft, Archive } from "lucide-react";
@@ -11,7 +11,7 @@ function wm(url: string) {
   if (!url || !url.includes("res.cloudinary.com")) return url;
   return url.replace(
     "/upload/",
-    "/upload/l_text:Roboto_20_bold:bezposrednikov22,co_rgb:ffffff,o_70,g_south_east,x_10,y_10/"
+    "/upload/l_text:Roboto_80_bold:bezposrednikov22,co_rgb:ffffff,o_70,g_south_east,x_30,y_30/"
   );
 }
 
@@ -134,12 +134,28 @@ export default function ListingDetail({ params }: { params: Promise<{ id: string
     const last10Min = views.filter((t: number) => now - t < 10 * 60 * 1000);
     if (last10Min.length >= 10) {
       await updateDoc(userRef, { isBlocked: true });
+      await addDoc(collection(db, "notifications"), {
+        userId: user.uid,
+        title: "Аккаунт заблокирован",
+        text: "Вы открыли слишком много контактов. Аккаунт заблокирован.",
+        link: "/dashboard",
+        read: false,
+        createdAt: new Date(),
+      });
       return alert("Вы открыли более 10 контактов за 10 минут. Аккаунт заблокирован!");
     }
 
     const last21Days = views.filter((t: number) => now - t < 21 * 24 * 60 * 60 * 1000);
     if (last21Days.length >= 25) {
       await updateDoc(userRef, { isBlocked: true });
+      await addDoc(collection(db, "notifications"), {
+        userId: user.uid,
+        title: "Аккаунт заблокирован",
+        text: "Вы открыли слишком много контактов. Аккаунт заблокирован.",
+        link: "/dashboard",
+        read: false,
+        createdAt: new Date(),
+      });
       return alert("Вы открыли более 25 контактов за 21 день. Аккаунт заблокирован!");
     }
 
@@ -220,6 +236,30 @@ export default function ListingDetail({ params }: { params: Promise<{ id: string
             </button>
             <button onClick={toggleFav} style={{ width: '100%', border: '1px solid #e7e9ed', borderRadius: '8px', background: isFav ? '#fff0f0' : 'white', padding: '15px', cursor: 'pointer', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '10px', color: isFav ? '#ee6d70' : '#6f7882' }}>
               <Heart size={20} fill={isFav ? "#ee6d70" : "none"} /> {isFav ? "В избранном" : "В избранное"}
+            </button>
+          </div>
+            <div style={{ marginTop: 10, textAlign: "right" }}>
+            <button
+              onClick={async (e) => {
+                e.preventDefault();
+                if (!auth.currentUser) return alert("Войдите, чтобы пожаловаться");
+                const reason = prompt("Причина жалобы (например: мошенничество, неверные данные, спам):");
+                if (!reason) return;
+                const { addDoc, collection } = await import("firebase/firestore");
+                await addDoc(collection(db, "reports"), {
+                  listingId: listing.id,
+                  listingTitle: listing.title || "",
+                  listingUserId: listing.userId || "",
+                  userId: auth.currentUser.uid,
+                  reason,
+                  status: "new",
+                  createdAt: new Date(),
+                });
+                alert("Жалоба отправлена. Спасибо!");
+              }}
+              style={{ background: "none", border: "none", color: "#c62828", fontSize: 12, cursor: "pointer", textDecoration: "underline" }}
+            >
+              Пожаловаться
             </button>
           </div>
         </div>

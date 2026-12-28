@@ -11,7 +11,7 @@ function wm(url: string) {
   if (!url || !url.includes("res.cloudinary.com")) return url;
   return url.replace(
     "/upload/",
-    "/upload/l_text:Roboto_20_bold:bezposrednikov22,co_rgb:ffffff,o_70,g_south_east,x_10,y_10/"
+    "/upload/l_text:Roboto_80_bold:bezposrednikov22,co_rgb:ffffff,o_70,g_south_east,x_30,y_30/"
   );
 }
 

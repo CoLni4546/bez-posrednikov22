@@ -9,3 +9,6 @@ bezposrednikov-64a8a-firebase-adminsdk-fbsvc-0326a16eb2.json
 .env.*.local
 *.log
 .DS_Store
+node_modules.tar.gz
+node_modules.zip
+*.tar.gz

@@ -7,7 +7,7 @@ import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
 } from "firebase/auth";
-import { doc, setDoc } from "firebase/firestore";
+import { doc, setDoc, addDoc, collection } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import Header from "@/components/Header";
 import Link from "next/link";
@@ -401,6 +401,14 @@ export default function LoginPage() {
           isPaid: false,
           favorites: [],
           contactViews: [],
+          createdAt: new Date(),
+        });
+        await addDoc(collection(db, "notifications"), {
+          userId: cred.user.uid,
+          title: "Добро пожаловать!",
+          text: "Заполните профиль и подайте объявление.",
+          link: "/dashboard",
+          read: false,
           createdAt: new Date(),
         });
 
