@@ -1,11 +1,11 @@
 "use client";
 import { useEffect, useState, useMemo } from "react";
 import { auth, db } from "@/lib/firebase";
-import { collection, getDocs, doc, updateDoc, deleteDoc, addDoc } from "firebase/firestore";
 import Header from "@/components/Header";
 import Link from "next/link";
 import { ExternalLink, User as UserIcon, Edit, X, Search, CheckCircle, XCircle, RotateCcw, Download, Archive, Phone, List, BarChart3 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { collection, getDocs, doc, updateDoc, deleteDoc, addDoc, getDoc } from "firebase/firestore";
 
 const ADMIN_UID = process.env.NEXT_PUBLIC_ADMIN_UID || "U7wcA6vrS7Y6oVRD2hftyfr5OcH2";
 
@@ -39,20 +39,30 @@ export default function Admin() {
   const [showLogs, setShowLogs] = useState(false);
   const router = useRouter();
 
+  const ADMIN_UID = process.env.NEXT_PUBLIC_ADMIN_UID || "U7wcA6vrS7Y6oVRD2hftyfr5OcH2";
+
   useEffect(() => {
-    const unsubscribe = auth.onAuthStateChanged((u) => {
+    const unsubscribe = auth.onAuthStateChanged(async (u) => {
       if (!u) {
         router.push("/login");
-      } else if (u.uid !== ADMIN_UID) {
+        return;
+      }
+      try {
+        const userDoc = await getDoc(doc(db, "users", u.uid));
+        const role = userDoc.exists() ? userDoc.data().role : null;
+        if (role === "admin" || u.uid === ADMIN_UID) {
+          fetchData();
+        } else {
+          router.push("/");
+        }
+      } catch {
         router.push("/");
-      } else {
-        fetchData();
       }
     });
     return () => unsubscribe();
   }, [router]);
 
-  const fetchData = async () => {
+  async function fetchData() {
     setLoading(true);
     const [listingsSnap, usersSnap, logsSnap] = await Promise.all([
       getDocs(collection(db, "listings")),
@@ -65,7 +75,7 @@ export default function Admin() {
     logsArr.sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
     setLogs(logsArr);
     setLoading(false);
-  };
+  }
 
   const writeLog = async (action: string, target: string, details: string) => {
     await addDoc(collection(db, "moderationLogs"), {
